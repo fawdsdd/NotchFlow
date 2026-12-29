@@ -2,25 +2,29 @@ import SwiftUI
 
 struct ExpandedNotchView: View {
     @ObservedObject var state: NotchState
+    @Namespace private var tabNS
 
     var body: some View {
         VStack(spacing: 0) {
             // Top wing bar flanking the physical camera notch
             HStack(spacing: 0) {
-                // Left of notch: Brand + active indicators
+                // Left of notch: Brand + active status
                 HStack(spacing: 7) {
                     Circle()
                         .fill(
                             LinearGradient(
-                                colors: [.pink, .purple],
+                                colors: [state.activeTab.accentColor, .purple],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
                         .frame(width: 8, height: 8)
+                        .shadow(color: state.activeTab.accentColor.opacity(0.7), radius: 5)
+                        .animation(.easeInOut(duration: 0.35), value: state.activeTab)
+
                     Text("NotchFlow")
                         .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                        .foregroundColor(.white.opacity(0.88))
+                        .foregroundColor(.white.opacity(0.9))
 
                     if state.utilitiesService.isKeepAwakeEnabled {
                         Image(systemName: "cup.and.saucer.fill")
@@ -36,8 +40,8 @@ struct ExpandedNotchView: View {
                 Color.clear
                     .frame(width: max(state.notchWidth, 160), height: state.notchHeight)
 
-                // Right of notch: Ticker toggle, Pin toggle, Collapse button
-                HStack(spacing: 8) {
+                // Right of notch: Live Lyrics Ticker toggle, Pin toggle, Collapse
+                HStack(spacing: 9) {
                     Button(action: { state.showCompactLyricsTicker.toggle() }) {
                         Image(systemName: state.showCompactLyricsTicker ? "quote.bubble.fill" : "quote.bubble")
                             .font(.system(size: 11, weight: .semibold))
@@ -67,12 +71,12 @@ struct ExpandedNotchView: View {
             }
             .frame(height: max(state.notchHeight, 30))
 
-            // Segmented Tab Bar (always completely clear below the hardware notch)
-            HStack(spacing: 6) {
+            // Matched-geometry animated sliding tab bar (clear below hardware notch)
+            HStack(spacing: 4) {
                 ForEach(NotchTab.allCases) { tab in
                     let isSelected = (state.activeTab == tab)
                     Button(action: {
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
                             state.activeTab = tab
                         }
                         if tab == .monitor {
@@ -80,56 +84,87 @@ struct ExpandedNotchView: View {
                             state.monitorService.refreshSystemAudio()
                             state.utilitiesService.refreshDarkModeState()
                             state.utilitiesService.refreshNightShiftState()
+                        } else if tab == .currency {
+                            state.currencyService.refreshRatesIfStale()
                         }
                     }) {
                         HStack(spacing: 5) {
                             Image(systemName: tab.icon)
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundColor(isSelected ? tab.accentColor : .white.opacity(0.55))
                             Text(tab.rawValue)
-                                .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium, design: .rounded))
+                                .font(.system(size: 11, weight: isSelected ? .semibold : .medium, design: .rounded))
 
                             if tab == .shelf && !state.fileShelfService.items.isEmpty {
                                 Text("\(state.fileShelfService.items.count)")
-                                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                                    .padding(.horizontal, 5)
+                                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                                    .padding(.horizontal, 4.5)
                                     .padding(.vertical, 1)
                                     .background(Color.cyan.opacity(0.28))
                                     .foregroundColor(.cyan)
                                     .clipShape(Capsule())
                             }
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5)
-                        .background(isSelected ? Color.white.opacity(0.18) : Color.white.opacity(0.05))
-                        .foregroundColor(isSelected ? .white : .white.opacity(0.65))
-                        .clipShape(Capsule())
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 5.5)
+                        .foregroundColor(isSelected ? .white : .white.opacity(0.62))
+                        .background {
+                            if isSelected {
+                                Capsule()
+                                    .fill(Color.white.opacity(0.14))
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(tab.accentColor.opacity(0.45), lineWidth: 0.9)
+                                    )
+                                    .shadow(color: tab.accentColor.opacity(0.25), radius: 6, y: 1)
+                                    .matchedGeometryEffect(id: "activeTabPill", in: tabNS)
+                            }
+                        }
                     }
                     .buttonStyle(.plain)
                 }
             }
+            .padding(3)
+            .background(Color.white.opacity(0.05))
+            .clipShape(Capsule())
             .padding(.top, 4)
             .padding(.bottom, 8)
 
-            // Active Tab Content
-            Group {
+            // Active Tab Content with smooth spring transition
+            ZStack {
                 switch state.activeTab {
                 case .music:
                     MusicLyricsView(
                         music: state.musicService,
                         lyrics: state.lyricsService
                     )
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
                 case .shelf:
-                    FileShelfView(shelf: state.fileShelfService)
+                    FileShelfView(
+                        shelf: state.fileShelfService,
+                        converter: state.fileConverterService,
+                        subMode: $state.filesSubMode
+                    )
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
                 case .monitor:
                     MonitorControlView(
                         monitor: state.monitorService,
                         utilities: state.utilitiesService
                     )
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
                 case .clipboard:
                     ClipboardHistoryView(clipboard: state.clipboardService)
+                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
+                case .screenTime:
+                    ScreenTimeView(screenTime: state.screenTimeService)
+                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
+                case .currency:
+                    CurrencyView(currency: state.currencyService)
+                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: state.activeTab)
         }
     }
 }

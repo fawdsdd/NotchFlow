@@ -20,7 +20,9 @@ let package = Package(
                 .linkedFramework("AudioToolbox"),
                 .linkedFramework("IOKit"),
                 .linkedFramework("QuickLookThumbnailing"),
-                .linkedFramework("ServiceManagement")
+                .linkedFramework("ServiceManagement"),
+                .linkedFramework("PDFKit"),
+                .linkedFramework("ImageIO")
             ]
         )
     ]

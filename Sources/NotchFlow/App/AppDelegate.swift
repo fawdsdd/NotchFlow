@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         notchState.utilitiesService.disableKeepAwake()
         notchState.monitorService.cleanupOverlays()
+        notchState.screenTimeService.flushToDisk()
     }
 
     private func setupMenuBarItem() {

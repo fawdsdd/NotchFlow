@@ -96,16 +96,25 @@ final class ClipboardService: ObservableObject {
             return
         }
 
-        // 3. Check plain text / URL
+        // 3. Check plain text / URL / Color (HEX, RGB, HSL)
         if let rawText = pb.string(forType: .string) {
             let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return }
-            let isURL = Self.looksLikeWebURL(trimmed)
+
+            let kind: ClipboardItemKind
+            if ParsedColorValue.parse(trimmed) != nil {
+                kind = .color
+            } else if Self.looksLikeWebURL(trimmed) {
+                kind = .url
+            } else {
+                kind = .text
+            }
+
             record(
                 ClipboardItem(
                     id: UUID(),
-                    kind: isURL ? .url : .text,
-                    textContent: rawText,
+                    kind: kind,
+                    textContent: kind == .color ? trimmed : rawText,
                     fileURL: nil,
                     imageData: nil,
                     createdAt: Date(),
@@ -137,7 +146,7 @@ final class ClipboardService: ObservableObject {
         pb.clearContents()
 
         switch item.kind {
-        case .text, .url:
+        case .text, .url, .color:
             if let text = item.textContent {
                 pb.setString(text, forType: .string)
             }
@@ -156,6 +165,19 @@ final class ClipboardService: ObservableObject {
         lastCopiedID = item.id
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
             if self?.lastCopiedID == item.id {
+                self?.lastCopiedID = nil
+            }
+        }
+    }
+
+    func copyCustomString(_ text: String, for itemID: UUID) {
+        ignoreNextChange = true
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(text, forType: .string)
+        lastCopiedID = itemID
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            if self?.lastCopiedID == itemID {
                 self?.lastCopiedID = nil
             }
         }
@@ -205,7 +227,7 @@ final class ClipboardService: ObservableObject {
     private func isSameContent(_ lhs: ClipboardItem, _ rhs: ClipboardItem) -> Bool {
         guard lhs.kind == rhs.kind else { return false }
         switch lhs.kind {
-        case .text, .url:
+        case .text, .url, .color:
             return lhs.textContent == rhs.textContent
         case .file:
             return lhs.fileURL?.path == rhs.fileURL?.path

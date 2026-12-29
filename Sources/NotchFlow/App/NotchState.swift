@@ -4,9 +4,11 @@ import SwiftUI
 
 enum NotchTab: String, CaseIterable, Identifiable {
     case music = "Music"
-    case shelf = "Shelf"
+    case shelf = "Files"
     case monitor = "Monitor"
     case clipboard = "Clipboard"
+    case screenTime = "Screen"
+    case currency = "Currency"
 
     var id: String { rawValue }
 
@@ -16,6 +18,19 @@ enum NotchTab: String, CaseIterable, Identifiable {
         case .shelf: return "tray.and.arrow.down.fill"
         case .monitor: return "display"
         case .clipboard: return "doc.on.clipboard"
+        case .screenTime: return "chart.pie.fill"
+        case .currency: return "dollarsign.arrow.circlepath"
+        }
+    }
+
+    var accentColor: Color {
+        switch self {
+        case .music: return .pink
+        case .shelf: return .cyan
+        case .monitor: return .orange
+        case .clipboard: return .purple
+        case .screenTime: return Color(red: 0.22, green: 0.85, blue: 0.56)
+        case .currency: return .mint
         }
     }
 }
@@ -24,6 +39,7 @@ final class NotchState: ObservableObject {
     @Published var isExpanded: Bool = false
     @Published var isPinnedOpen: Bool = false
     @Published var activeTab: NotchTab = .music
+    @Published var filesSubMode: FilesSubMode = .shelf
     @Published var isDragTargeted: Bool = false
     @Published var isVisible: Bool = true
 
@@ -40,9 +56,12 @@ final class NotchState: ObservableObject {
     let musicService: AppleMusicService
     let lyricsService: LyricsService
     let fileShelfService: FileShelfService
+    let fileConverterService: FileConverterService
     let monitorService: MonitorControlService
     let utilitiesService: DisplayUtilitiesService
     let clipboardService: ClipboardService
+    let screenTimeService: ScreenTimeService
+    let currencyService: CurrencyService
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -54,9 +73,12 @@ final class NotchState: ObservableObject {
         self.musicService = music
         self.lyricsService = LyricsService(musicService: music)
         self.fileShelfService = FileShelfService()
+        self.fileConverterService = FileConverterService()
         self.monitorService = MonitorControlService()
         self.utilitiesService = DisplayUtilitiesService()
         self.clipboardService = ClipboardService()
+        self.screenTimeService = ScreenTimeService()
+        self.currencyService = CurrencyService()
 
         // Forward nested service changes that impact compact notch sizing
         music.$track
@@ -78,14 +100,14 @@ final class NotchState: ObservableObject {
     }
 
     var expandedSize: CGSize {
-        CGSize(width: 660, height: 356)
+        CGSize(width: 700, height: 376)
     }
 
     var compactSize: CGSize {
-        let wingWidth: CGFloat = musicService.track.hasTrack ? 84 : 44
-        let baseWidth = max(notchWidth + wingWidth * 2, 270)
+        let wingWidth: CGFloat = musicService.track.hasTrack ? 86 : 46
+        let baseWidth = max(notchWidth + wingWidth * 2, 276)
         if shouldShowCompactLyricBar {
-            return CGSize(width: max(baseWidth, 390), height: notchHeight + 32)
+            return CGSize(width: max(baseWidth, 410), height: notchHeight + 32)
         }
         return CGSize(width: baseWidth, height: notchHeight + 4)
     }
@@ -99,8 +121,10 @@ final class NotchState: ObservableObject {
             monitorService.refreshSystemAudio()
             utilitiesService.refreshDarkModeState()
             utilitiesService.refreshNightShiftState()
+        } else if activeTab == .currency {
+            currencyService.refreshRatesIfStale()
         }
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.80)) {
             isExpanded = true
         }
     }

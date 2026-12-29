@@ -6,33 +6,57 @@ struct NotchContainerView: View {
 
     var body: some View {
         let size = state.isExpanded ? state.expandedSize : state.compactSize
-        let topCorner: CGFloat = state.isExpanded ? 16 : 10
-        let bottomCorner: CGFloat = state.isExpanded ? 24 : 15
+        let topCorner: CGFloat = state.isExpanded ? 18 : 10
+        let bottomCorner: CGFloat = state.isExpanded ? 26 : 16
+        let shape = NotchShape(topCornerRadius: topCorner, bottomCornerRadius: bottomCorner)
 
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                NotchShape(topCornerRadius: topCorner, bottomCornerRadius: bottomCorner)
+                // Deep obsidian base + dynamic ambient spotlight glow tied to active tab
+                shape
                     .fill(Color.black)
                     .overlay(
-                        NotchShape(topCornerRadius: topCorner, bottomCornerRadius: bottomCorner)
+                        RadialGradient(
+                            colors: [
+                                state.activeTab.accentColor.opacity(state.isExpanded ? 0.16 : 0.0),
+                                Color.clear
+                            ],
+                            center: .top,
+                            startRadius: 10,
+                            endRadius: 280
+                        )
+                        .clipShape(shape)
+                        .animation(.easeInOut(duration: 0.45), value: state.activeTab)
+                        .animation(.easeInOut(duration: 0.35), value: state.isExpanded)
+                    )
+                    .overlay(
+                        shape
                             .strokeBorder(
                                 state.isDragTargeted
-                                    ? Color.cyan.opacity(0.85)
-                                    : (state.isExpanded ? Color.white.opacity(0.12) : Color.white.opacity(0.04)),
-                                lineWidth: state.isDragTargeted ? 1.8 : 1
+                                    ? LinearGradient(colors: [.cyan, .pink], startPoint: .leading, endPoint: .trailing)
+                                    : LinearGradient(
+                                        colors: [
+                                            Color.white.opacity(state.isExpanded ? 0.16 : 0.05),
+                                            state.activeTab.accentColor.opacity(state.isExpanded ? 0.22 : 0.02),
+                                            Color.white.opacity(state.isExpanded ? 0.08 : 0.03)
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                lineWidth: state.isDragTargeted ? 2.0 : 1.0
                             )
                     )
                     .shadow(
-                        color: Color.black.opacity(state.isExpanded ? 0.55 : 0.25),
-                        radius: state.isExpanded ? 18 : 6,
+                        color: Color.black.opacity(state.isExpanded ? 0.62 : 0.28),
+                        radius: state.isExpanded ? 22 : 6,
                         x: 0,
-                        y: state.isExpanded ? 8 : 2
+                        y: state.isExpanded ? 10 : 2
                     )
 
                 if state.isExpanded {
                     ExpandedNotchView(state: state)
                         .padding(.horizontal, topCorner)
-                        .transition(.opacity)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
                 } else {
                     CompactNotchView(
                         state: state,
@@ -46,7 +70,7 @@ struct NotchContainerView: View {
                 }
             }
             .frame(width: size.width, height: size.height)
-            .animation(.spring(response: 0.34, dampingFraction: 0.84), value: state.isExpanded)
+            .animation(.spring(response: 0.36, dampingFraction: 0.82), value: state.isExpanded)
             .animation(.spring(response: 0.30, dampingFraction: 0.86), value: state.shouldShowCompactLyricBar)
             .onDrop(of: [.fileURL, .image, .text], isTargeted: $state.isDragTargeted) { providers in
                 handleCompactDrop(providers: providers)
@@ -73,7 +97,14 @@ struct NotchContainerView: View {
                     }
                     if let url = resolvedURL {
                         DispatchQueue.main.async {
-                            state.fileShelfService.addFileURLs([url])
+                            if state.filesSubMode == .convert && FileConverterService.isConvertibleURL(url) {
+                                state.fileConverterService.enqueue([url])
+                            } else {
+                                state.fileShelfService.addFileURLs([url])
+                                if FileConverterService.isConvertibleURL(url) {
+                                    state.fileConverterService.enqueue([url])
+                                }
+                            }
                         }
                     }
                 }

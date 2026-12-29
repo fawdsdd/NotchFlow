@@ -5,6 +5,7 @@ private enum ClipboardFilter: String, CaseIterable, Identifiable {
     case all = "All"
     case pinned = "Pinned"
     case text = "Text"
+    case colors = "Colours"
     case images = "Images"
     case files = "Files"
 
@@ -15,6 +16,7 @@ struct ClipboardHistoryView: View {
     @ObservedObject var clipboard: ClipboardService
     @State private var searchText: String = ""
     @State private var selectedFilter: ClipboardFilter = .all
+    @Namespace private var filterNS
 
     private var filteredItems: [ClipboardItem] {
         clipboard.items.filter { item in
@@ -23,6 +25,7 @@ struct ClipboardHistoryView: View {
                 case .all: return true
                 case .pinned: return item.isPinned
                 case .text: return item.kind == .text || item.kind == .url
+                case .colors: return item.kind == .color
                 case .images: return item.kind == .image
                 case .files: return item.kind == .file
                 }
@@ -38,14 +41,14 @@ struct ClipboardHistoryView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            // Search & filter bar
+            // Search & animated filter chips
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 11))
                         .foregroundColor(.white.opacity(0.45))
 
-                    TextField("Search clipboard history…", text: $searchText)
+                    TextField("Search text, links, colours…", text: $searchText)
                         .textFieldStyle(.plain)
                         .font(.system(size: 11.5))
                         .foregroundColor(.white)
@@ -63,27 +66,44 @@ struct ClipboardHistoryView: View {
                 .padding(.vertical, 5)
                 .background(Color.white.opacity(0.08))
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .frame(maxWidth: 230)
+                .frame(maxWidth: 215)
 
-                HStack(spacing: 4) {
+                HStack(spacing: 2) {
                     ForEach(ClipboardFilter.allCases) { filter in
-                        Button(action: { selectedFilter = filter }) {
+                        Button(action: {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                                selectedFilter = filter
+                            }
+                        }) {
                             Text(filter.rawValue)
                                 .font(.system(size: 10.5, weight: selectedFilter == filter ? .semibold : .medium))
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
-                                .background(selectedFilter == filter ? Color.white.opacity(0.2) : Color.white.opacity(0.06))
-                                .foregroundColor(selectedFilter == filter ? .white : .white.opacity(0.65))
-                                .clipShape(Capsule())
+                                .foregroundColor(selectedFilter == filter ? .white : .white.opacity(0.6))
+                                .background {
+                                    if selectedFilter == filter {
+                                        Capsule()
+                                            .fill(Color.purple.opacity(0.35))
+                                            .overlay(Capsule().strokeBorder(Color.purple.opacity(0.6), lineWidth: 0.8))
+                                            .matchedGeometryEffect(id: "clipFilterPill", in: filterNS)
+                                    }
+                                }
                         }
                         .buttonStyle(.plain)
                     }
                 }
+                .padding(2)
+                .background(Color.white.opacity(0.05))
+                .clipShape(Capsule())
 
                 Spacer()
 
                 if !clipboard.items.isEmpty {
-                    Button(action: { clipboard.clearUnpinned() }) {
+                    Button(action: {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            clipboard.clearUnpinned()
+                        }
+                    }) {
                         Text("Clear")
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundColor(.red.opacity(0.85))
@@ -100,16 +120,17 @@ struct ClipboardHistoryView: View {
             // Items list
             if filteredItems.isEmpty {
                 VStack(spacing: 6) {
-                    Image(systemName: "doc.on.clipboard")
+                    Image(systemName: selectedFilter == .colors ? "paintpalette.fill" : "doc.on.clipboard")
                         .font(.system(size: 26))
                         .foregroundColor(.white.opacity(0.3))
-                    Text(clipboard.items.isEmpty ? "Clipboard history is empty" : "No matching clipboard entries")
+                    Text(clipboard.items.isEmpty ? "Clipboard history is empty" : "No matching entries")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.white.opacity(0.75))
-                    Text("Copy text, links, images, or files anywhere on your Mac — passwords are ignored automatically.")
+                    Text("Copy text, links, #HEX / RGB colours, images, or files anywhere on your Mac. Passwords are ignored automatically.")
                         .font(.system(size: 10.5))
                         .foregroundColor(.white.opacity(0.45))
                         .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.white.opacity(0.04))
@@ -122,6 +143,7 @@ struct ClipboardHistoryView: View {
                                 item: item,
                                 isRecentlyCopied: clipboard.lastCopiedID == item.id,
                                 onCopy: { clipboard.copyToPasteboard(item) },
+                                onCopyFormatted: { text in clipboard.copyCustomString(text, for: item.id) },
                                 onPin: { clipboard.togglePin(item) },
                                 onDelete: { clipboard.delete(item) }
                             )
@@ -140,6 +162,7 @@ private struct ClipboardRowView: View {
     let item: ClipboardItem
     let isRecentlyCopied: Bool
     let onCopy: () -> Void
+    let onCopyFormatted: (String) -> Void
     let onPin: () -> Void
     let onDelete: () -> Void
 
@@ -147,13 +170,11 @@ private struct ClipboardRowView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            // Leading preview badge or thumbnail
             leadingPreview
 
-            // Content preview
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.previewTitle)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 11.5, weight: .medium, design: item.kind == .color ? .monospaced : .default))
                     .foregroundColor(.white.opacity(0.92))
                     .lineLimit(2)
 
@@ -175,9 +196,33 @@ private struct ClipboardRowView: View {
                 Label("Copied", systemImage: "checkmark.circle.fill")
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundColor(.green)
-                    .transition(.opacity)
+                    .transition(.scale.combined(with: .opacity))
             } else if isHovered || item.isPinned {
                 HStack(spacing: 6) {
+                    if isHovered, let color = item.parsedColor {
+                        Button(action: { onCopyFormatted(color.hexString) }) {
+                            Text("HEX")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.white.opacity(0.14))
+                                .foregroundColor(.white)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button(action: { onCopyFormatted(color.rgbString) }) {
+                            Text("RGB")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.white.opacity(0.14))
+                                .foregroundColor(.white)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+
                     Button(action: onPin) {
                         Image(systemName: item.isPinned ? "pin.fill" : "pin")
                             .font(.system(size: 11))
@@ -203,6 +248,9 @@ private struct ClipboardRowView: View {
         .background(isHovered ? Color.white.opacity(0.11) : Color.white.opacity(0.05))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .contentShape(Rectangle())
+        .scaleEffect(isHovered ? 1.005 : 1.0)
+        .animation(.easeOut(duration: 0.14), value: isHovered)
+        .animation(.spring(response: 0.25, dampingFraction: 0.8), value: isRecentlyCopied)
         .onTapGesture {
             onCopy()
         }
@@ -213,7 +261,16 @@ private struct ClipboardRowView: View {
 
     @ViewBuilder
     private var leadingPreview: some View {
-        if item.kind == .image, let data = item.imageData, let nsImage = NSImage(data: data) {
+        if item.kind == .color, let parsed = item.parsedColor {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(parsed.swiftUIColor)
+                .frame(width: 30, height: 30)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.35), lineWidth: 1)
+                )
+                .shadow(color: parsed.swiftUIColor.opacity(0.55), radius: 5, x: 0, y: 2)
+        } else if item.kind == .image, let data = item.imageData, let nsImage = NSImage(data: data) {
             Image(nsImage: nsImage)
                 .resizable()
                 .aspectRatio(contentMode: .fill)
@@ -235,6 +292,7 @@ private struct ClipboardRowView: View {
         switch item.kind {
         case .text: return "text.alignleft"
         case .url: return "link"
+        case .color: return "paintpalette.fill"
         case .image: return "photo"
         case .file: return "doc.fill"
         }
@@ -243,7 +301,8 @@ private struct ClipboardRowView: View {
     private var kindLabel: String {
         switch item.kind {
         case .text: return "Text"
-        case .url: return "URL"
+        case .url: return "Link"
+        case .color: return "Colour"
         case .image: return "Image"
         case .file: return "File"
         }
@@ -253,6 +312,7 @@ private struct ClipboardRowView: View {
         switch item.kind {
         case .text: return .blue
         case .url: return .purple
+        case .color: return .orange
         case .image: return .pink
         case .file: return .cyan
         }

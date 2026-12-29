@@ -1,0 +1,425 @@
+import SwiftUI
+
+private enum ScreenTimePeriod: String, CaseIterable, Identifiable {
+    case daily = "Daily"
+    case weekly = "Weekly"
+    var id: String { rawValue }
+}
+
+private enum ScreenTimeGrouping: String, CaseIterable, Identifiable {
+    case byApp = "Apps"
+    case byCategory = "Categories"
+    var id: String { rawValue }
+}
+
+struct ScreenTimeView: View {
+    @ObservedObject var screenTime: ScreenTimeService
+    @State private var period: ScreenTimePeriod = .daily
+    @State private var grouping: ScreenTimeGrouping = .byApp
+    @Namespace private var periodNS
+    @Namespace private var groupNS
+
+    private var isWeekly: Bool { period == .weekly }
+
+    var body: some View {
+        let apps = screenTime.appsBreakdown(weekly: isWeekly)
+        let categories = screenTime.categoriesBreakdown(weekly: isWeekly)
+        let total = screenTime.totalDuration(weekly: isWeekly)
+
+        HStack(spacing: 14) {
+            // Left visual column: Donut (Daily) or 7-Day Bar Chart (Weekly)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    // Daily / Weekly pill
+                    HStack(spacing: 2) {
+                        ForEach(ScreenTimePeriod.allCases) { item in
+                            Button(action: {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                    period = item
+                                }
+                            }) {
+                                Text(item.rawValue)
+                                    .font(.system(size: 10.5, weight: period == item ? .semibold : .medium))
+                                    .foregroundColor(period == item ? .white : .white.opacity(0.55))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 4)
+                                    .background {
+                                        if period == item {
+                                            Capsule()
+                                                .fill(Color.emeraldAccent.opacity(0.32))
+                                                .overlay(Capsule().strokeBorder(Color.emeraldAccent.opacity(0.6), lineWidth: 0.8))
+                                                .matchedGeometryEffect(id: "periodPill", in: periodNS)
+                                        }
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(2)
+                    .background(Color.white.opacity(0.06))
+                    .clipShape(Capsule())
+
+                    Spacer()
+
+                    // Live tracking pulse indicator
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(screenTime.activeAppCategory.color)
+                            .frame(width: 6, height: 6)
+                            .shadow(color: screenTime.activeAppCategory.color, radius: 4)
+                        Text(screenTime.activeAppName)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundColor(.white.opacity(0.7))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.white.opacity(0.06))
+                    .clipShape(Capsule())
+                }
+
+                // Chart area
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color.white.opacity(0.05))
+
+                    if isWeekly {
+                        WeeklyBarChartView(
+                            points: screenTime.weeklyChartPoints(),
+                            totalSeconds: total
+                        )
+                        .padding(12)
+                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)), removal: .opacity))
+                    } else {
+                        CategoryDonutChartView(
+                            categories: categories,
+                            totalSeconds: total
+                        )
+                        .padding(10)
+                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)), removal: .opacity))
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .animation(.spring(response: 0.38, dampingFraction: 0.84), value: isWeekly)
+            }
+            .frame(width: 248)
+
+            Rectangle()
+                .fill(Color.white.opacity(0.10))
+                .frame(width: 1)
+                .padding(.vertical, 6)
+
+            // Right column: Breakdown by App or Category
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    HStack(spacing: 2) {
+                        ForEach(ScreenTimeGrouping.allCases) { item in
+                            Button(action: {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                                    grouping = item
+                                }
+                            }) {
+                                Text(item.rawValue)
+                                    .font(.system(size: 10.5, weight: grouping == item ? .semibold : .medium))
+                                    .foregroundColor(grouping == item ? .white : .white.opacity(0.55))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 4)
+                                    .background {
+                                        if grouping == item {
+                                            Capsule()
+                                                .fill(Color.white.opacity(0.18))
+                                                .matchedGeometryEffect(id: "groupPill", in: groupNS)
+                                        }
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(2)
+                    .background(Color.white.opacity(0.06))
+                    .clipShape(Capsule())
+
+                    Spacer()
+
+                    if !isWeekly && total > 0 {
+                        Button(action: { screenTime.resetToday() }) {
+                            Text("Reset Today")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundColor(.white.opacity(0.45))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                if (grouping == .byApp && apps.isEmpty) || (grouping == .byCategory && categories.isEmpty) {
+                    VStack(spacing: 6) {
+                        Image(systemName: "chart.pie.fill")
+                            .font(.system(size: 24))
+                            .foregroundColor(.white.opacity(0.3))
+                        Text("Tracking your day…")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.75))
+                        Text("Use your Mac normally and your app & category breakdown appears here live.")
+                            .font(.system(size: 10.5))
+                            .foregroundColor(.white.opacity(0.45))
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.white.opacity(0.04))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                } else {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVStack(spacing: 7) {
+                            if grouping == .byApp {
+                                let maxAppSecs = max(1, apps.first?.seconds ?? 1)
+                                ForEach(apps.prefix(12)) { app in
+                                    AppUsageRow(
+                                        entry: app,
+                                        icon: screenTime.appIcon(for: app),
+                                        ratio: app.seconds / maxAppSecs
+                                    )
+                                }
+                            } else {
+                                ForEach(categories) { cat in
+                                    CategoryUsageRow(breakdown: cat)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+        .padding(.top, 4)
+    }
+}
+
+private struct CategoryDonutChartView: View {
+    let categories: [CategoryBreakdown]
+    let totalSeconds: TimeInterval
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ZStack {
+                Circle()
+                    .stroke(Color.white.opacity(0.08), lineWidth: 14)
+
+                ForEach(Array(slices.enumerated()), id: \.offset) { _, slice in
+                    Circle()
+                        .trim(from: slice.start, to: max(slice.start, slice.end - 0.012))
+                        .stroke(
+                            slice.color,
+                            style: StrokeStyle(lineWidth: 14, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .shadow(color: slice.color.opacity(0.4), radius: 4)
+                        .animation(.spring(response: 0.5, dampingFraction: 0.8), value: slice.end)
+                }
+
+                VStack(spacing: 2) {
+                    Text(ScreenTimeService.formatDuration(totalSeconds))
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                        .contentTransition(.numericText())
+                    Text("Today")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(.white.opacity(0.5))
+                }
+            }
+            .frame(width: 128, height: 128)
+
+            // Compact top-3 category legend
+            HStack(spacing: 10) {
+                ForEach(categories.prefix(3)) { cat in
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(cat.category.color)
+                            .frame(width: 6, height: 6)
+                        Text(cat.category.rawValue)
+                            .font(.system(size: 9.5, weight: .medium))
+                            .foregroundColor(.white.opacity(0.75))
+                            .lineLimit(1)
+                    }
+                }
+            }
+        }
+    }
+
+    private var slices: [(start: CGFloat, end: CGFloat, color: Color)] {
+        var cursor: CGFloat = 0
+        var result: [(CGFloat, CGFloat, Color)] = []
+        for cat in categories {
+            let span = CGFloat(cat.fraction)
+            if span > 0.01 {
+                result.append((cursor, min(1.0, cursor + span), cat.category.color))
+                cursor += span
+            }
+        }
+        return result
+    }
+}
+
+private struct WeeklyBarChartView: View {
+    let points: [DayChartPoint]
+    let totalSeconds: TimeInterval
+
+    var body: some View {
+        let maxSecs = max(60, points.map(\.totalSeconds).max() ?? 60)
+
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(ScreenTimeService.formatDuration(totalSeconds))
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                        .contentTransition(.numericText())
+                    Text("Last 7 Days Total")
+                        .font(.system(size: 9.5))
+                        .foregroundColor(.white.opacity(0.5))
+                }
+                Spacer()
+                Text("Avg \(ScreenTimeService.formatDuration(totalSeconds / 7.0))/day")
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundColor(Color.emeraldAccent)
+            }
+
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(points) { pt in
+                    let heightRatio = max(0.06, min(1.0, pt.totalSeconds / maxSecs))
+                    VStack(spacing: 4) {
+                        Spacer(minLength: 0)
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(
+                                pt.isToday
+                                    ? LinearGradient(colors: [.cyan, Color.emeraldAccent], startPoint: .top, endPoint: .bottom)
+                                    : LinearGradient(colors: [Color.white.opacity(0.32), Color.white.opacity(0.14)], startPoint: .top, endPoint: .bottom)
+                            )
+                            .frame(height: max(8, CGFloat(heightRatio) * 92))
+                            .shadow(color: pt.isToday ? Color.emeraldAccent.opacity(0.45) : .clear, radius: 6)
+                            .animation(.spring(response: 0.45, dampingFraction: 0.78), value: heightRatio)
+
+                        Text(pt.shortWeekday)
+                            .font(.system(size: 9.5, weight: pt.isToday ? .bold : .medium))
+                            .foregroundColor(pt.isToday ? .white : .white.opacity(0.45))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .help("\(pt.shortWeekday): \(ScreenTimeService.formatDuration(pt.totalSeconds))")
+                }
+            }
+            .frame(height: 112)
+        }
+    }
+}
+
+private struct AppUsageRow: View {
+    let entry: AppUsageEntry
+    let icon: NSImage
+    let ratio: Double
+
+    var body: some View {
+        HStack(spacing: 9) {
+            Image(nsImage: icon)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 24, height: 24)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(entry.appName)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.92))
+                        .lineLimit(1)
+
+                    Text(entry.category.rawValue)
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundColor(entry.category.color)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(entry.category.color.opacity(0.16))
+                        .clipShape(Capsule())
+
+                    Spacer()
+
+                    Text(ScreenTimeService.formatDuration(entry.seconds))
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.8))
+                }
+
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.08))
+                        Capsule()
+                            .fill(entry.category.color.opacity(0.85))
+                            .frame(width: max(6, geo.size.width * CGFloat(ratio)))
+                            .animation(.spring(response: 0.4, dampingFraction: 0.85), value: ratio)
+                    }
+                }
+                .frame(height: 4)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color.white.opacity(0.05))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+private struct CategoryUsageRow: View {
+    let breakdown: CategoryBreakdown
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(breakdown.category.color.opacity(0.2))
+                    .frame(width: 28, height: 28)
+                Image(systemName: breakdown.category.icon)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(breakdown.category.color)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(breakdown.category.rawValue)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.92))
+
+                    Text("\(Int(round(breakdown.fraction * 100)))%")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundColor(breakdown.category.color)
+
+                    Spacer()
+
+                    Text(ScreenTimeService.formatDuration(breakdown.seconds))
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.8))
+                }
+
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.08))
+                        Capsule()
+                            .fill(breakdown.category.color)
+                            .frame(width: max(6, geo.size.width * CGFloat(breakdown.fraction)))
+                            .animation(.spring(response: 0.4, dampingFraction: 0.85), value: breakdown.fraction)
+                    }
+                }
+                .frame(height: 5)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(Color.white.opacity(0.05))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+private extension Color {
+    static let emeraldAccent = Color(red: 0.22, green: 0.85, blue: 0.56)
+}
