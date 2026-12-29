@@ -150,13 +150,11 @@ final class CurrencyService: ObservableObject {
     func refreshRates() {
         guard !isRefreshing else { return }
         guard let url = URL(string: "https://open.er-api.com/v6/latest/USD") else { return }
+        let targetCacheURL = cacheURL
         isRefreshing = true
 
-        Task { [weak self] in
-            guard let self = self else { return }
-            defer {
-                DispatchQueue.main.async { self.isRefreshing = false }
-            }
+        Task { @MainActor [weak self] in
+            defer { self?.isRefreshing = false }
             do {
                 let (data, response) = try await URLSession.shared.data(from: url)
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return }
@@ -165,12 +163,10 @@ final class CurrencyService: ObservableObject {
                 let now = Date()
                 let cached = CachedExchangeRates(fetchedAt: now, rates: newRates)
                 if let encoded = try? JSONEncoder().encode(cached) {
-                    try? encoded.write(to: self.cacheURL, options: .atomic)
+                    try? encoded.write(to: targetCacheURL, options: .atomic)
                 }
-                await MainActor.run {
-                    self.ratesUSD = newRates
-                    self.lastUpdated = now
-                }
+                self?.ratesUSD = newRates
+                self?.lastUpdated = now
             } catch {
                 // Keep cached / fallback rates quietly
             }

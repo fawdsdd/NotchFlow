@@ -130,7 +130,6 @@ final class LyricsService: ObservableObject {
         }
     }
 
-    @MainActor
     private func applyCached(_ cached: CachedLyrics) {
         if !cached.syncedLines.isEmpty {
             lines = cached.syncedLines
@@ -158,7 +157,7 @@ final class LyricsService: ObservableObject {
                 if !parsed.isEmpty {
                     let cached = CachedLyrics(syncedLines: parsed, plainText: record.plainLyrics, source: "LRCLIB")
                     saveCache(cached, for: cacheKey)
-                    await applyCached(cached)
+                    await MainActor.run { self.applyCached(cached) }
                     return
                 }
             }
@@ -170,13 +169,13 @@ final class LyricsService: ObservableObject {
                     if !parsed.isEmpty {
                         let cached = CachedLyrics(syncedLines: parsed, plainText: searchRecord.plainLyrics ?? plain, source: "LRCLIB")
                         saveCache(cached, for: cacheKey)
-                        await applyCached(cached)
+                        await MainActor.run { self.applyCached(cached) }
                         return
                     }
                 }
                 let cached = CachedLyrics(syncedLines: [], plainText: plain, source: "LRCLIB")
                 saveCache(cached, for: cacheKey)
-                await applyCached(cached)
+                await MainActor.run { self.applyCached(cached) }
                 return
             }
         }
@@ -192,14 +191,14 @@ final class LyricsService: ObservableObject {
                     if !parsed.isEmpty {
                         let cached = CachedLyrics(syncedLines: parsed, plainText: record.plainLyrics, source: "LRCLIB")
                         saveCache(cached, for: cacheKey)
-                        await applyCached(cached)
+                        await MainActor.run { self.applyCached(cached) }
                         return
                     }
                 }
                 if let plain = record.plainLyrics, !plain.isEmpty {
                     let cached = CachedLyrics(syncedLines: [], plainText: plain, source: "LRCLIB")
                     saveCache(cached, for: cacheKey)
-                    await applyCached(cached)
+                    await MainActor.run { self.applyCached(cached) }
                     return
                 }
             }
@@ -228,7 +227,7 @@ final class LyricsService: ObservableObject {
                 source: "Apple Music"
             )
             saveCache(cached, for: cacheKey)
-            await applyCached(cached)
+            await MainActor.run { self.applyCached(cached) }
         } else {
             await MainActor.run {
                 self.lines = []
