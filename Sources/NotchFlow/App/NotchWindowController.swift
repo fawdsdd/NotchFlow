@@ -1,0 +1,302 @@
+import AppKit
+import Combine
+import SwiftUI
+
+final class NotchPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+}
+
+final class NotchWindowController: NSObject {
+    let state: NotchState
+    private var panel: NotchPanel!
+    private var hostingView: NSHostingView<NotchContainerView>!
+    private var cancellables = Set<AnyCancellable>()
+
+    private var globalMouseMonitor: Any?
+    private var localMouseMonitor: Any?
+    private var screenObserver: NSObjectProtocol?
+
+    private var hoverExpandWorkItem: DispatchWorkItem?
+    private var hoverCollapseWorkItem: DispatchWorkItem?
+    private var shrinkFrameWorkItem: DispatchWorkItem?
+
+    init(state: NotchState) {
+        self.state = state
+        super.init()
+        setupPanel()
+        observeState()
+        setupMouseMonitors()
+
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.updateGeometryAndFrame(animated: false)
+        }
+    }
+
+    deinit {
+        if let monitor = globalMouseMonitor {
+            NSEvent.removeMonitor(monitor)
+        }
+        if let monitor = localMouseMonitor {
+            NSEvent.removeMonitor(monitor)
+        }
+        if let observer = screenObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    func show() {
+        updateGeometryAndFrame(animated: false)
+        panel.orderFrontRegardless()
+    }
+
+    func hide() {
+        panel.orderOut(nil)
+    }
+
+    private func setupPanel() {
+        let initialRect = NSRect(x: 0, y: 0, width: 320, height: 48)
+        let panel = NotchPanel(
+            contentRect: initialRect,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isFloatingPanel = true
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 3)
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.hidesOnDeactivate = false
+        panel.isMovable = false
+        panel.acceptsMouseMovedEvents = true
+        panel.registerForDraggedTypes([.fileURL, .URL, .string, .png, .tiff])
+
+        let rootView = NotchContainerView(state: state)
+        let hosting = NSHostingView(rootView: rootView)
+        hosting.frame = initialRect
+        hosting.autoresizingMask = [.width, .height]
+        panel.contentView = hosting
+
+        self.panel = panel
+        self.hostingView = hosting
+    }
+
+    private func observeState() {
+        state.$isExpanded
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] expanded in
+                self?.handleExpansionChange(expanded)
+            }
+            .store(in: &cancellables)
+
+        state.$showCompactLyricsTicker
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.scheduleCompactResizeIfNeeded()
+            }
+            .store(in: &cancellables)
+
+        state.lyricsService.$activeLineIndex
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.scheduleCompactResizeIfNeeded()
+            }
+            .store(in: &cancellables)
+
+        state.musicService.$track
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.scheduleCompactResizeIfNeeded()
+            }
+            .store(in: &cancellables)
+
+        state.$isVisible
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] visible in
+                if visible {
+                    self?.show()
+                } else {
+                    self?.hide()
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    private func handleExpansionChange(_ expanded: Bool) {
+        shrinkFrameWorkItem?.cancel()
+
+        if expanded {
+            updateGeometryAndFrame(animated: false)
+            panel.orderFrontRegardless()
+        } else {
+            // Wait for SwiftUI collapse spring before shrinking the hit-test frame
+            let workItem = DispatchWorkItem { [weak self] in
+                guard let self = self, !self.state.isExpanded else { return }
+                self.updateGeometryAndFrame(animated: false)
+            }
+            shrinkFrameWorkItem = workItem
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.36, execute: workItem)
+        }
+    }
+
+    private func scheduleCompactResizeIfNeeded() {
+        guard !state.isExpanded else { return }
+        updateGeometryAndFrame(animated: false)
+    }
+
+    private func targetScreen() -> NSScreen? {
+        // Prefer the built-in MacBook Pro display with a physical notch if connected
+        if let notched = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) {
+            return notched
+        }
+        return NSScreen.main ?? NSScreen.screens.first
+    }
+
+    private func updateGeometryAndFrame(animated: Bool) {
+        guard let screen = targetScreen() else { return }
+
+        var notchW: CGFloat = 196
+        var notchH: CGFloat = 32
+        var hasNotch = false
+
+        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+            let computedWidth = screen.frame.width - left.width - right.width
+            if computedWidth > 80 {
+                notchW = computedWidth
+                notchH = max(left.height, right.height, screen.safeAreaInsets.top, 30)
+                hasNotch = true
+            }
+        } else if screen.safeAreaInsets.top > 0 {
+            notchH = screen.safeAreaInsets.top
+            hasNotch = true
+        }
+
+        if abs(state.notchWidth - notchW) > 0.5 { state.notchWidth = notchW }
+        if abs(state.notchHeight - notchH) > 0.5 { state.notchHeight = notchH }
+        if state.hasPhysicalNotch != hasNotch { state.hasPhysicalNotch = hasNotch }
+
+        let targetSize: CGSize
+        if state.isExpanded {
+            targetSize = CGSize(
+                width: state.expandedSize.width + 36,
+                height: state.expandedSize.height + 24
+            )
+        } else {
+            targetSize = CGSize(
+                width: state.compactSize.width + 24,
+                height: state.compactSize.height + 12
+            )
+        }
+
+        let originX = screen.frame.midX - (targetSize.width / 2.0)
+        let originY = screen.frame.maxY - targetSize.height
+        let newFrame = NSRect(x: originX, y: originY, width: targetSize.width, height: targetSize.height)
+
+        panel.setFrame(newFrame, display: true, animate: animated)
+    }
+
+    // MARK: - Smart Hover & Drag-to-Notch Detection
+
+    private func setupMouseMonitors() {
+        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
+
+        globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
+            DispatchQueue.main.async {
+                self?.handlePointerEvent(event)
+            }
+        }
+
+        localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
+            self?.handlePointerEvent(event)
+            return event
+        }
+    }
+
+    private func handlePointerEvent(_ event: NSEvent) {
+        guard state.isVisible, let screen = targetScreen() else { return }
+        let mouseLocation = NSEvent.mouseLocation
+        let isDragging = (event.type == .leftMouseDragged)
+
+        if state.isExpanded {
+            // Check if pointer is still inside the expanded island bounds (with a comfortable margin)
+            let expandedWidth = state.expandedSize.width + 24
+            let expandedHeight = state.expandedSize.height + 18
+            let expandedRect = NSRect(
+                x: screen.frame.midX - expandedWidth / 2.0,
+                y: screen.frame.maxY - expandedHeight,
+                width: expandedWidth,
+                height: expandedHeight
+            )
+
+            if expandedRect.contains(mouseLocation) || isDragging {
+                hoverCollapseWorkItem?.cancel()
+                hoverCollapseWorkItem = nil
+            } else if !state.isPinnedOpen {
+                scheduleCollapse()
+            }
+        } else {
+            // Check if pointer entered the top-center notch hover zone
+            let triggerWidth = isDragging ? max(state.notchWidth + 160, 360) : max(state.compactSize.width, 260)
+            let triggerHeight = isDragging ? max(state.notchHeight + 48, 80) : max(state.compactSize.height, state.notchHeight + 8)
+            let triggerRect = NSRect(
+                x: screen.frame.midX - triggerWidth / 2.0,
+                y: screen.frame.maxY - triggerHeight,
+                width: triggerWidth,
+                height: triggerHeight
+            )
+
+            if triggerRect.contains(mouseLocation) {
+                if isDragging && dragPasteboardHasDroppableContent() {
+                    hoverExpandWorkItem?.cancel()
+                    hoverExpandWorkItem = nil
+                    state.isDragTargeted = true
+                    state.expand(tab: .shelf)
+                } else {
+                    scheduleHoverExpand()
+                }
+            } else {
+                hoverExpandWorkItem?.cancel()
+                hoverExpandWorkItem = nil
+            }
+        }
+    }
+
+    private func dragPasteboardHasDroppableContent() -> Bool {
+        let dragPB = NSPasteboard(name: .drag)
+        guard let types = dragPB.types else { return false }
+        let supported: Set<NSPasteboard.PasteboardType> = [
+            .fileURL, .URL, .png, .tiff, .string
+        ]
+        return !supported.isDisjoint(with: Set(types))
+    }
+
+    private func scheduleHoverExpand() {
+        guard hoverExpandWorkItem == nil else { return }
+        let item = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            self.hoverExpandWorkItem = nil
+            guard !self.state.isExpanded else { return }
+            self.state.expand()
+        }
+        hoverExpandWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: item)
+    }
+
+    private func scheduleCollapse() {
+        guard hoverCollapseWorkItem == nil else { return }
+        let item = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            self.hoverCollapseWorkItem = nil
+            guard self.state.isExpanded, !self.state.isPinnedOpen else { return }
+            self.state.collapse()
+        }
+        hoverCollapseWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.42, execute: item)
+    }
+}

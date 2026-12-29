@@ -1,0 +1,388 @@
+import SwiftUI
+
+struct MusicLyricsView: View {
+    @ObservedObject var music: AppleMusicService
+    @ObservedObject var lyrics: LyricsService
+
+    @State private var isScrubbing = false
+    @State private var scrubPosition: TimeInterval = 0
+
+    var body: some View {
+        HStack(spacing: 14) {
+            // Left column: Apple Music Player
+            playerColumn
+                .frame(width: 248)
+
+            // Subtle vertical divider
+            Rectangle()
+                .fill(Color.white.opacity(0.10))
+                .frame(width: 1)
+                .padding(.vertical, 6)
+
+            // Right column: Real-time synced karaoke lyrics
+            lyricsColumn
+                .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+    }
+
+    // MARK: - Player Column
+
+    private var playerColumn: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            // Artwork & Track Metadata
+            HStack(spacing: 12) {
+                ZStack {
+                    if let artwork = music.track.artwork {
+                        Image(nsImage: artwork)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(width: 68, height: 68)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .shadow(color: Color.pink.opacity(0.28), radius: 10, x: 0, y: 4)
+                    } else {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color.pink.opacity(0.45), Color.purple.opacity(0.35)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .frame(width: 68, height: 68)
+                            .overlay(
+                                Image(systemName: "music.note")
+                                    .font(.system(size: 26, weight: .semibold))
+                                    .foregroundColor(.white.opacity(0.85))
+                            )
+                    }
+                }
+                .onTapGesture {
+                    music.openAppleMusic()
+                }
+                .help("Open Apple Music")
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(music.track.title)
+                        .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                        .lineLimit(2)
+
+                    Text(music.track.artist)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundColor(.white.opacity(0.68))
+                        .lineLimit(1)
+
+                    if !music.track.album.isEmpty {
+                        Text(music.track.album)
+                            .font(.system(size: 10.5))
+                            .foregroundColor(.white.opacity(0.42))
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+
+            // Progress Scrubber
+            VStack(spacing: 4) {
+                GeometryReader { geo in
+                    let width = max(1, geo.size.width)
+                    let duration = max(1, music.track.duration)
+                    let current = isScrubbing ? scrubPosition : music.livePosition
+                    let progress = max(0, min(1, current / duration))
+
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.16))
+                            .frame(height: 5)
+
+                        Capsule()
+                            .fill(Color.pink)
+                            .frame(width: width * progress, height: 5)
+                    }
+                    .frame(height: 14)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                guard music.track.hasTrack, music.track.duration > 0 else { return }
+                                isScrubbing = true
+                                let ratio = max(0, min(1, value.location.x / width))
+                                scrubPosition = Double(ratio) * music.track.duration
+                            }
+                            .onEnded { value in
+                                guard music.track.hasTrack, music.track.duration > 0 else {
+                                    isScrubbing = false
+                                    return
+                                }
+                                let ratio = max(0, min(1, value.location.x / width))
+                                let target = Double(ratio) * music.track.duration
+                                isScrubbing = false
+                                music.seek(to: target)
+                            }
+                    )
+                }
+                .frame(height: 14)
+
+                HStack {
+                    Text(formatTime(isScrubbing ? scrubPosition : music.livePosition))
+                    Spacer()
+                    Text(formatTime(music.track.duration))
+                }
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .foregroundColor(.white.opacity(0.48))
+            }
+
+            // Playback Controls
+            HStack(spacing: 22) {
+                Spacer()
+
+                Button(action: { music.previousTrack() }) {
+                    Image(systemName: "backward.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.9))
+                }
+                .buttonStyle(.plain)
+
+                Button(action: {
+                    if music.track.hasTrack || music.isMusicRunning {
+                        music.togglePlayPause()
+                    } else {
+                        music.openAppleMusic()
+                    }
+                }) {
+                    ZStack {
+                        Circle()
+                            .fill(Color.white)
+                            .frame(width: 38, height: 38)
+                        Image(systemName: music.track.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(.black)
+                            .offset(x: music.track.isPlaying ? 0 : 1)
+                    }
+                }
+                .buttonStyle(.plain)
+
+                Button(action: { music.nextTrack() }) {
+                    Image(systemName: "forward.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.9))
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+            }
+
+            // Apple Music App Volume
+            HStack(spacing: 8) {
+                Image(systemName: "speaker.fill")
+                    .font(.system(size: 10))
+                    .foregroundColor(.white.opacity(0.5))
+
+                CustomSliderView(
+                    value: Double(music.track.volume) / 100.0,
+                    accentColor: .pink,
+                    leadingIcon: "music.note",
+                    onChange: { ratio in
+                        music.setMusicVolume(Int(round(ratio * 100)))
+                    }
+                )
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 4)
+    }
+
+    // MARK: - Live Synced Lyrics Column
+
+    private var lyricsColumn: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Header row with badge and timing offset controls
+            HStack(spacing: 6) {
+                Image(systemName: "quote.bubble.fill")
+                    .font(.system(size: 11))
+                    .foregroundColor(.pink)
+
+                Text(lyricsHeaderTitle)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.85))
+
+                Spacer()
+
+                if case .synced = lyrics.status {
+                    HStack(spacing: 4) {
+                        Button(action: { lyrics.adjustOffset(by: -0.5) }) {
+                            Text("-0.5s")
+                                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(Color.white.opacity(0.1))
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Delay lyrics by 0.5s")
+
+                        if abs(lyrics.timingOffset) > 0.05 {
+                            Button(action: { lyrics.resetOffset() }) {
+                                Text(String(format: "%+.1fs", lyrics.timingOffset))
+                                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                    .foregroundColor(.pink)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Reset timing offset")
+                        }
+
+                        Button(action: { lyrics.adjustOffset(by: 0.5) }) {
+                            Text("+0.5s")
+                                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(Color.white.opacity(0.1))
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Advance lyrics by 0.5s")
+                    }
+                    .foregroundColor(.white.opacity(0.75))
+                }
+
+                if music.track.hasTrack {
+                    Button(action: { lyrics.forceRefetch() }) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.65))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Refetch lyrics from LRCLIB")
+                }
+            }
+
+            // Lyrics body
+            Group {
+                switch lyrics.status {
+                case .idle:
+                    lyricsEmptyView(
+                        icon: "music.quarternote.3",
+                        title: "Play a song in Apple Music",
+                        subtitle: "Real-time synced lyrics will appear automatically"
+                    )
+                case .loading:
+                    VStack(spacing: 8) {
+                        ProgressView()
+                            .controlSize(.small)
+                            .colorScheme(.dark)
+                        Text("Fetching synced lyrics…")
+                            .font(.system(size: 11.5))
+                            .foregroundColor(.white.opacity(0.6))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                case .synced:
+                    syncedLyricsScrollView
+                case .plain:
+                    ScrollView(.vertical, showsIndicators: false) {
+                        Text(lyrics.plainLyrics ?? "")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundColor(.white.opacity(0.82))
+                            .lineSpacing(5)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 6)
+                    }
+                case .notFound:
+                    lyricsEmptyView(
+                        icon: "text.magnifyingglass",
+                        title: "No lyrics found",
+                        subtitle: "Not available on LRCLIB or embedded in track"
+                    )
+                case .error(let message):
+                    lyricsEmptyView(
+                        icon: "exclamationmark.triangle",
+                        title: "Could not load lyrics",
+                        subtitle: message
+                    )
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.white.opacity(0.05))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .padding(.top, 4)
+    }
+
+    private var syncedLyricsScrollView: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    Color.clear.frame(height: 18)
+
+                    ForEach(Array(lyrics.lines.enumerated()), id: \.element.id) { index, line in
+                        let isActive = (index == lyrics.activeLineIndex)
+                        let isPast = (lyrics.activeLineIndex ?? -1) > index
+
+                        Button(action: {
+                            music.seek(to: line.timestamp)
+                        }) {
+                            Text(line.text)
+                                .font(.system(size: isActive ? 14.5 : 12.5, weight: isActive ? .bold : .medium, design: .rounded))
+                                .foregroundColor(
+                                    isActive ? .white : (isPast ? .white.opacity(0.32) : .white.opacity(0.54))
+                                )
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .scaleEffect(isActive ? 1.02 : 1.0, anchor: .leading)
+                                .animation(.easeInOut(duration: 0.22), value: isActive)
+                        }
+                        .buttonStyle(.plain)
+                        .id(line.id)
+                    }
+
+                    Color.clear.frame(height: 44)
+                }
+            }
+            .onChange(of: lyrics.activeLineIndex) { _, newIndex in
+                guard let idx = newIndex, lyrics.lines.indices.contains(idx) else { return }
+                let targetID = lyrics.lines[idx].id
+                withAnimation(.easeInOut(duration: 0.35)) {
+                    proxy.scrollTo(targetID, anchor: .center)
+                }
+            }
+        }
+    }
+
+    private func lyricsEmptyView(icon: String, title: String, subtitle: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 22))
+                .foregroundColor(.white.opacity(0.35))
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(.white.opacity(0.75))
+            Text(subtitle)
+                .font(.system(size: 10.5))
+                .foregroundColor(.white.opacity(0.45))
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 12)
+    }
+
+    private var lyricsHeaderTitle: String {
+        switch lyrics.status {
+        case .synced(let source): return "Live Lyrics · \(source)"
+        case .plain(let source): return "Lyrics (Unsynced) · \(source)"
+        case .loading: return "Live Lyrics"
+        case .idle, .notFound, .error: return "Real-Time Lyrics"
+        }
+    }
+
+    private func formatTime(_ seconds: TimeInterval) -> String {
+        guard seconds.isFinite && seconds >= 0 else { return "0:00" }
+        let total = Int(seconds)
+        let mins = total / 60
+        let secs = total % 60
+        return String(format: "%d:%02d", mins, secs)
+    }
+}
