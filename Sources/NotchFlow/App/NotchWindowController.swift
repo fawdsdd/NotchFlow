@@ -95,7 +95,7 @@ final class NotchWindowController: NSObject {
             }
             .store(in: &cancellables)
 
-        state.$showCompactLyricsTicker
+        state.$liveLyricsStyle
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.scheduleCompactResizeIfNeeded()
@@ -103,6 +103,13 @@ final class NotchWindowController: NSObject {
             .store(in: &cancellables)
 
         state.lyricsService.$activeLineIndex
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.scheduleCompactResizeIfNeeded()
+            }
+            .store(in: &cancellables)
+
+        state.lyricsService.$status
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.scheduleCompactResizeIfNeeded()
@@ -257,7 +264,7 @@ final class NotchWindowController: NSObject {
                     hoverExpandWorkItem = nil
                     state.isDragTargeted = true
                     state.expand(tab: .shelf)
-                } else {
+                } else if state.expandOnHover {
                     scheduleHoverExpand()
                 }
             } else {

@@ -40,15 +40,21 @@ struct ExpandedNotchView: View {
                 Color.clear
                     .frame(width: max(state.notchWidth, 160), height: state.notchHeight)
 
-                // Right of notch: Live Lyrics Ticker toggle, Pin toggle, Collapse
+                // Right of notch: Live Lyrics Pill mode toggle, Pin toggle, Collapse
                 HStack(spacing: 9) {
-                    Button(action: { state.showCompactLyricsTicker.toggle() }) {
-                        Image(systemName: state.showCompactLyricsTicker ? "quote.bubble.fill" : "quote.bubble")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(state.showCompactLyricsTicker ? .pink : .white.opacity(0.5))
+                    Button(action: { state.cycleLiveLyricsStyle() }) {
+                        HStack(spacing: 3) {
+                            Image(systemName: state.liveLyricsStyle == .off ? "quote.bubble" : "quote.bubble.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                            if state.liveLyricsStyle == .twoLineKaraoke {
+                                Text("2L")
+                                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                            }
+                        }
+                        .foregroundColor(state.liveLyricsStyle == .off ? .white.opacity(0.45) : .pink)
                     }
                     .buttonStyle(.plain)
-                    .help("Show live lyrics under notch when collapsed")
+                    .help("Always-on Live Lyrics: \(state.liveLyricsStyle.rawValue) (click to switch 1-Line / 2-Line / Off)")
 
                     Button(action: { state.isPinnedOpen.toggle() }) {
                         Image(systemName: state.isPinnedOpen ? "pin.fill" : "pin")

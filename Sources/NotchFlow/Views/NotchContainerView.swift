@@ -72,6 +72,7 @@ struct NotchContainerView: View {
             .frame(width: size.width, height: size.height)
             .animation(.spring(response: 0.36, dampingFraction: 0.82), value: state.isExpanded)
             .animation(.spring(response: 0.30, dampingFraction: 0.86), value: state.shouldShowCompactLyricBar)
+            .animation(.spring(response: 0.30, dampingFraction: 0.86), value: state.liveLyricsStyle)
             .onDrop(of: [.fileURL, .image, .text], isTargeted: $state.isDragTargeted) { providers in
                 handleCompactDrop(providers: providers)
             }

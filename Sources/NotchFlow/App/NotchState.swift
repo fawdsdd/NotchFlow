@@ -2,6 +2,14 @@ import Combine
 import Foundation
 import SwiftUI
 
+enum LiveLyricsStyle: String, CaseIterable, Identifiable {
+    case singleLine = "1-Line Pill"
+    case twoLineKaraoke = "2-Line Karaoke"
+    case off = "Off"
+
+    var id: String { rawValue }
+}
+
 enum NotchTab: String, CaseIterable, Identifiable {
     case music = "Music"
     case shelf = "Files"
@@ -43,10 +51,21 @@ final class NotchState: ObservableObject {
     @Published var isDragTargeted: Bool = false
     @Published var isVisible: Bool = true
 
-    @Published var showCompactLyricsTicker: Bool {
+    @Published var liveLyricsStyle: LiveLyricsStyle {
         didSet {
-            UserDefaults.standard.set(showCompactLyricsTicker, forKey: "notchflow.showCompactLyricsTicker")
+            UserDefaults.standard.set(liveLyricsStyle.rawValue, forKey: "notchflow.liveLyricsStyle")
         }
+    }
+
+    @Published var expandOnHover: Bool {
+        didSet {
+            UserDefaults.standard.set(expandOnHover, forKey: "notchflow.expandOnHover")
+        }
+    }
+
+    var showCompactLyricsTicker: Bool {
+        get { liveLyricsStyle != .off }
+        set { liveLyricsStyle = newValue ? .singleLine : .off }
     }
 
     @Published var notchWidth: CGFloat = 200
@@ -66,8 +85,15 @@ final class NotchState: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
 
     init() {
-        let savedTicker = UserDefaults.standard.object(forKey: "notchflow.showCompactLyricsTicker") as? Bool
-        self.showCompactLyricsTicker = savedTicker ?? true
+        if let savedRaw = UserDefaults.standard.string(forKey: "notchflow.liveLyricsStyle"),
+           let parsed = LiveLyricsStyle(rawValue: savedRaw) {
+            self.liveLyricsStyle = parsed
+        } else {
+            self.liveLyricsStyle = .singleLine
+        }
+
+        let savedHover = UserDefaults.standard.object(forKey: "notchflow.expandOnHover") as? Bool
+        self.expandOnHover = savedHover ?? true
 
         let music = AppleMusicService()
         self.musicService = music
@@ -80,7 +106,7 @@ final class NotchState: ObservableObject {
         self.screenTimeService = ScreenTimeService()
         self.currencyService = CurrencyService()
 
-        // Forward nested service changes that impact compact notch sizing
+        // Forward nested service changes that impact compact Dynamic Island sizing
         music.$track
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
@@ -90,13 +116,16 @@ final class NotchState: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
+
+        lyricsService.$status
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
     }
 
+    /// Always stay alive like iPhone Dynamic Island whenever Apple Music has an active track
     var shouldShowCompactLyricBar: Bool {
-        showCompactLyricsTicker &&
-        musicService.track.hasTrack &&
-        musicService.track.isPlaying &&
-        (lyricsService.currentLine?.text.isEmpty == false)
+        liveLyricsStyle != .off && musicService.track.hasTrack
     }
 
     var expandedSize: CGSize {
@@ -107,9 +136,20 @@ final class NotchState: ObservableObject {
         let wingWidth: CGFloat = musicService.track.hasTrack ? 86 : 46
         let baseWidth = max(notchWidth + wingWidth * 2, 276)
         if shouldShowCompactLyricBar {
-            return CGSize(width: max(baseWidth, 410), height: notchHeight + 32)
+            let extraHeight: CGFloat = (liveLyricsStyle == .twoLineKaraoke) ? 48 : 34
+            return CGSize(width: max(baseWidth, 446), height: notchHeight + extraHeight)
         }
         return CGSize(width: baseWidth, height: notchHeight + 4)
+    }
+
+    func cycleLiveLyricsStyle() {
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+            switch liveLyricsStyle {
+            case .singleLine: liveLyricsStyle = .twoLineKaraoke
+            case .twoLineKaraoke: liveLyricsStyle = .off
+            case .off: liveLyricsStyle = .singleLine
+            }
+        }
     }
 
     func expand(tab: NotchTab? = nil) {
