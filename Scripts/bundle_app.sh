@@ -11,13 +11,21 @@ RESOURCES_DIR="${CONTENTS_DIR}/Resources"
 
 echo "==> Building ${APP_NAME} (release)..."
 cd "${ROOT_DIR}"
-swift build -c release
 
-BIN_PATH="$(swift build -c release --show-bin-path)/${APP_NAME}"
+if [[ "${UNIVERSAL:-0}" == "1" ]]; then
+    echo "==> Building Universal binary (arm64 + x86_64)..."
+    swift build -c release --arch arm64 --arch x86_64
+    BIN_PATH="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/${APP_NAME}"
+else
+    swift build -c release
+    BIN_PATH="$(swift build -c release --show-bin-path)/${APP_NAME}"
+fi
+
 if [[ ! -f "${BIN_PATH}" ]]; then
     echo "Error: Built binary not found at ${BIN_PATH}"
     exit 1
 fi
+file "${BIN_PATH}"
 
 echo "==> Assembling ${APP_BUNDLE}..."
 rm -rf "${BUILD_DIR}"

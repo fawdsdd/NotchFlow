@@ -17,8 +17,8 @@ concurrency:
 
 jobs:
   build-macos:
-    name: Build macOS App (Apple Silicon)
-    runs-on: macos-latest
+    name: Build macOS App (Universal Apple Silicon + Intel)
+    runs-on: macos-26-intel
 
     steps:
       - name: Checkout repository
@@ -29,25 +29,26 @@ jobs:
           swift --version
           xcodebuild -version
 
-      - name: Build and bundle NotchFlow.app
+      - name: Build and bundle NotchFlow.app (Universal arm64 + x86_64)
         run: |
           chmod +x Scripts/bundle_app.sh
-          ./Scripts/bundle_app.sh
+          UNIVERSAL=1 ./Scripts/bundle_app.sh
 
-      - name: Verify app bundle structure
+      - name: Verify app bundle & architectures
         run: |
           ls -la dist/
           ls -la dist/NotchFlow.app/Contents/MacOS/
+          lipo -info dist/NotchFlow.app/Contents/MacOS/NotchFlow
           codesign --verify --deep --strict dist/NotchFlow.app
 
       - name: Upload NotchFlow.zip artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NotchFlow-macOS-arm64
+          name: NotchFlow-macOS-Universal
           path: dist/NotchFlow.zip
           retention-days: 90
 
-      - name: Create GitHub Release on tag or manual dispatch
+      - name: Create GitHub Release on tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
