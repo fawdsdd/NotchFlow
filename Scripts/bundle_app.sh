@@ -155,6 +155,23 @@ echo "==> Packaging ${BUILD_DIR}/${APP_NAME}.zip..."
 cd "${BUILD_DIR}"
 ditto -c -k --sequesterRsrc --keepParent "${APP_NAME}.app" "${APP_NAME}.zip"
 
+echo "==> Creating ${BUILD_DIR}/${APP_NAME}.dmg..."
+DMG_STAGING="${BUILD_DIR}/dmg_staging"
+rm -rf "${DMG_STAGING}" "${BUILD_DIR}/${APP_NAME}.dmg"
+mkdir -p "${DMG_STAGING}"
+cp -R "${APP_BUNDLE}" "${DMG_STAGING}/"
+ln -s /Applications "${DMG_STAGING}/Applications"
+
+hdiutil create \
+    -volname "${APP_NAME}" \
+    -srcfolder "${DMG_STAGING}" \
+    -ov \
+    -format UDZO \
+    "${BUILD_DIR}/${APP_NAME}.dmg"
+
+rm -rf "${DMG_STAGING}"
+
 echo "==> Done!"
-echo "App bundle: ${APP_BUNDLE}"
+echo "App bundle:  ${APP_BUNDLE}"
+echo "DMG image:   ${BUILD_DIR}/${APP_NAME}.dmg"
 echo "Zip archive: ${BUILD_DIR}/${APP_NAME}.zip"

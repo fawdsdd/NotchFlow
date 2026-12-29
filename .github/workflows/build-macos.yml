@@ -7,6 +7,17 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner pool"
+        required: false
+        default: "macos-15-intel"
+        type: choice
+        options:
+          - macos-15-intel
+          - macos-26-intel
+          - macos-latest
+          - macos-15
 
 permissions:
   contents: write
@@ -17,8 +28,8 @@ concurrency:
 
 jobs:
   build-macos:
-    name: Build macOS App (Universal Apple Silicon + Intel)
-    runs-on: macos-26-intel
+    name: Build macOS App & DMG (Universal Apple Silicon + Intel)
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
 
     steps:
       - name: Checkout repository
@@ -29,22 +40,30 @@ jobs:
           swift --version
           xcodebuild -version
 
-      - name: Build and bundle NotchFlow.app (Universal arm64 + x86_64)
+      - name: Build and bundle NotchFlow.app + NotchFlow.dmg (Universal arm64 + x86_64)
         run: |
           chmod +x Scripts/bundle_app.sh
           UNIVERSAL=1 ./Scripts/bundle_app.sh
 
-      - name: Verify app bundle & architectures
+      - name: Verify app bundle, DMG & architectures
         run: |
-          ls -la dist/
+          ls -lh dist/
           ls -la dist/NotchFlow.app/Contents/MacOS/
           lipo -info dist/NotchFlow.app/Contents/MacOS/NotchFlow
           codesign --verify --deep --strict dist/NotchFlow.app
+          hdiutil verify dist/NotchFlow.dmg
+
+      - name: Upload NotchFlow.dmg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NotchFlow-macOS-DMG
+          path: dist/NotchFlow.dmg
+          retention-days: 90
 
       - name: Upload NotchFlow.zip artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NotchFlow-macOS-Universal
+          name: NotchFlow-macOS-ZIP
           path: dist/NotchFlow.zip
           retention-days: 90
 
@@ -52,5 +71,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/NotchFlow.zip
+          files: |
+            dist/NotchFlow.dmg
+            dist/NotchFlow.zip
           generate_release_notes: true

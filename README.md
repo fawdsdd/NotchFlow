@@ -28,10 +28,10 @@ A native macOS **Dynamic Island** utility built in Swift + SwiftUI + AppKit for 
 - **Live Currency Converter**
   - Instant conversion across 16 major currencies (including **HKD, USD, JPY, CNY, EUR, GBP, TWD, KRW, SGD, AUD, CAD, CHF** and more) with live cached exchange rates, animated currency swap, and a one-click copy multi-currency quick board.
 
-## Download & Install (Pre-built `.app`)
+## Download & Install (Pre-built `.dmg` / `.app`)
 
-1. Open the **[Releases](../../releases)** page (or the latest **Actions → Build NotchFlow (macOS)** workflow artifact) and download `NotchFlow.zip`.
-2. Unzip `NotchFlow.zip` and move `NotchFlow.app` to `/Applications`.
+1. Open the **[Releases](../../releases)** page (or the latest **Actions → Build NotchFlow (macOS)** workflow artifacts) and download **`NotchFlow.dmg`** (or `NotchFlow.zip`).
+2. Open `NotchFlow.dmg` and drag **`NotchFlow.app`** into **`Applications`**.
 3. Because the app is ad-hoc signed (no paid Apple Developer ID), the first time you open it:
    - Right-click `NotchFlow.app` → **Open**, or run:
      ```bash
@@ -48,10 +48,10 @@ Requires macOS 14+ and Xcode Command Line Tools (`xcode-select --install`).
 git clone https://github.com/fawdsdd/NotchFlow.git
 cd NotchFlow
 
-# Build & package NotchFlow.app in ./dist/NotchFlow.app
+# Build & package NotchFlow.app, NotchFlow.dmg, and NotchFlow.zip in ./dist/
 make bundle
 
-# Launch the packaged app
+# Launch the packaged app (or open dist/NotchFlow.dmg)
 open dist/NotchFlow.app
 ```
 
