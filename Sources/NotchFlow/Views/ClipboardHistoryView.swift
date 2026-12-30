@@ -196,6 +196,7 @@ private struct ClipboardRowView: View {
                 Label("Copied", systemImage: "checkmark.circle.fill")
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundColor(.green)
+                    .symbolEffect(.bounce, value: isRecentlyCopied)
                     .transition(.scale.combined(with: .opacity))
             } else if isHovered || item.isPinned {
                 HStack(spacing: 6) {
@@ -209,7 +210,7 @@ private struct ClipboardRowView: View {
                                 .foregroundColor(.white)
                                 .clipShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
 
                         Button(action: { onCopyFormatted(color.rgbString) }) {
                             Text("RGB")
@@ -220,7 +221,7 @@ private struct ClipboardRowView: View {
                                 .foregroundColor(.white)
                                 .clipShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
                     }
 
                     Button(action: onPin) {
@@ -228,7 +229,7 @@ private struct ClipboardRowView: View {
                             .font(.system(size: 11))
                             .foregroundColor(item.isPinned ? .orange : .white.opacity(0.65))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.88))
                     .help(item.isPinned ? "Unpin item" : "Pin item")
 
                     if isHovered {
@@ -237,7 +238,7 @@ private struct ClipboardRowView: View {
                                 .font(.system(size: 11))
                                 .foregroundColor(.red.opacity(0.8))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.88))
                         .help("Delete entry")
                     }
                 }
@@ -247,6 +248,7 @@ private struct ClipboardRowView: View {
         .padding(.vertical, 7)
         .background(isHovered ? Color.white.opacity(0.11) : Color.white.opacity(0.05))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .cursorSpecularGlow(cornerRadius: 10, color: kindColor)
         .contentShape(Rectangle())
         .scaleEffect(isHovered ? 1.005 : 1.0)
         .animation(.easeOut(duration: 0.14), value: isHovered)

@@ -159,7 +159,7 @@ struct ExpandedNotchView: View {
             .padding(.top, 4)
             .padding(.bottom, 8)
 
-            // Active Tab Content with smooth spring transition
+            // Active Tab Content with liquid blur-scale spring transition
             ZStack {
                 switch state.activeTab {
                 case .music:
@@ -167,21 +167,21 @@ struct ExpandedNotchView: View {
                         music: state.musicService,
                         lyrics: state.lyricsService
                     )
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
+                    .transition(.liquidMorph)
                 case .focus:
                     FocusHubView(
                         timerService: state.timerService,
                         ledService: state.ledService,
                         subMode: $state.focusSubMode
                     )
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
+                    .transition(.liquidMorph)
                 case .shelf:
                     FileShelfView(
                         shelf: state.fileShelfService,
                         converter: state.fileConverterService,
                         subMode: $state.filesSubMode
                     )
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
+                    .transition(.liquidMorph)
                 case .system:
                     SystemHubView(
                         monitor: state.monitorService,
@@ -190,20 +190,20 @@ struct ExpandedNotchView: View {
                         hud: state.hudService,
                         subMode: $state.systemSubMode
                     )
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
+                    .transition(.liquidMorph)
                 case .clipboard:
                     ClipboardHistoryView(clipboard: state.clipboardService)
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
+                        .transition(.liquidMorph)
                 case .screenTime:
                     ScreenTimeView(screenTime: state.screenTimeService)
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
+                        .transition(.liquidMorph)
                 case .currency:
                     CurrencyView(currency: state.currencyService)
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
+                        .transition(.liquidMorph)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: state.activeTab)
+            .animation(.spring(response: 0.34, dampingFraction: 0.82), value: state.activeTab)
         }
     }
 }

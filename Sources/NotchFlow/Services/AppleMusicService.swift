@@ -1,11 +1,13 @@
 import AppKit
 import Combine
 import Foundation
+import SwiftUI
 
 final class AppleMusicService: ObservableObject {
     @Published private(set) var track: TrackInfo = .empty
     @Published private(set) var livePosition: TimeInterval = 0
     @Published private(set) var isMusicRunning: Bool = false
+    @Published private(set) var artworkAccentColor: Color = .pink
 
     private let scriptQueue = DispatchQueue(label: "com.fawdsdd.notchflow.applemusic", qos: .userInitiated)
     private var pollTimer: Timer?
@@ -13,6 +15,7 @@ final class AppleMusicService: ObservableObject {
     private var lastSyncDate: Date = Date()
     private var lastArtworkTrackID: String = ""
     private var currentArtwork: NSImage?
+    private var currentAccentColor: Color = .pink
     private var notificationObserver: NSObjectProtocol?
 
     private let artworkTempURL: URL = {
@@ -120,10 +123,13 @@ final class AppleMusicService: ObservableObject {
             let isPlaying = (playerState == "playing")
 
             var artworkImage = self.currentArtwork
+            var accentColor = self.currentAccentColor
             if persistentID != self.lastArtworkTrackID {
                 self.lastArtworkTrackID = persistentID
                 artworkImage = self.fetchArtworkForCurrentTrack()
                 self.currentArtwork = artworkImage
+                accentColor = ArtworkColorExtractor.extractAccentColor(from: artworkImage)
+                self.currentAccentColor = accentColor
             }
 
             let updated = TrackInfo(
@@ -143,6 +149,7 @@ final class AppleMusicService: ObservableObject {
                 self.lastSyncDate = Date()
                 self.track = updated
                 self.livePosition = position
+                self.artworkAccentColor = accentColor
             }
         }
     }

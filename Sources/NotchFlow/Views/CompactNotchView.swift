@@ -96,17 +96,17 @@ struct CompactNotchView: View {
                     .aspectRatio(contentMode: .fill)
                     .frame(width: 21, height: 21)
                     .clipShape(RoundedRectangle(cornerRadius: 5.5, style: .continuous))
-                    .shadow(color: Color.pink.opacity(music.track.isPlaying ? 0.45 : 0.1), radius: 4)
+                    .shadow(color: music.artworkAccentColor.opacity(music.track.isPlaying ? 0.55 : 0.1), radius: 5)
                     .scaleEffect(music.track.isPlaying ? 1.0 : 0.92)
                     .animation(.spring(response: 0.3, dampingFraction: 0.75), value: music.track.isPlaying)
             } else {
                 RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-                    .fill(Color.pink.opacity(0.35))
+                    .fill(music.artworkAccentColor.opacity(0.35))
                     .frame(width: 21, height: 21)
                     .overlay(
                         Image(systemName: "music.note")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(.pink)
+                            .foregroundColor(music.artworkAccentColor)
                     )
             }
         } else if let timer = timerService.displayedNotchTimer {
@@ -150,7 +150,7 @@ struct CompactNotchView: View {
             HStack(spacing: 6) {
                 AudioVisualizerView(
                     isPlaying: music.track.isPlaying,
-                    barColor: .pink
+                    barColor: music.artworkAccentColor
                 )
                 if let timer = timerService.displayedNotchTimer {
                     Text(timer.formattedRemaining)
@@ -192,6 +192,7 @@ struct CompactNotchView: View {
             Image(systemName: muted || level <= 0.01 ? "speaker.slash.fill" : (level < 0.35 ? "speaker.wave.1.fill" : (level < 0.7 ? "speaker.wave.2.fill" : "speaker.wave.3.fill")))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(muted ? .red : .green)
+                .contentTransition(.symbolEffect(.replace))
         case .brightness:
             Image(systemName: "sun.max.fill")
                 .font(.system(size: 13, weight: .semibold))
@@ -201,6 +202,7 @@ struct CompactNotchView: View {
                 .font(.system(size: 13, weight: .bold))
                 .foregroundColor(.green)
                 .shadow(color: .green.opacity(0.8), radius: 5)
+                .symbolEffect(.pulse)
         case .batteryUnplugged:
             Image(systemName: "battery.75")
                 .font(.system(size: 13, weight: .semibold))
@@ -210,10 +212,12 @@ struct CompactNotchView: View {
                 .font(.system(size: 13, weight: .bold))
                 .foregroundColor(.red)
                 .shadow(color: .red.opacity(0.75), radius: 5)
+                .symbolEffect(.pulse)
         case .timerCompleted(_, _, let color):
             Image(systemName: "bell.and.waves.left.and.right.fill")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundColor(color)
+                .symbolEffect(.pulse)
         }
     }
 
@@ -390,7 +394,7 @@ struct CompactNotchView: View {
         HStack(spacing: 6) {
             Image(systemName: music.track.isPlaying ? "music.mic" : "pause.circle.fill")
                 .font(.system(size: 9.5, weight: .semibold))
-                .foregroundColor(music.track.isPlaying ? .pink : .white.opacity(0.45))
+                .foregroundColor(music.track.isPlaying ? music.artworkAccentColor : .white.opacity(0.45))
 
             MarqueeText(
                 text: primaryText,
@@ -437,12 +441,13 @@ struct CompactNotchView: View {
                 Capsule()
                     .fill(
                         LinearGradient(
-                            colors: [.pink, .purple.opacity(0.9)],
+                            colors: [music.artworkAccentColor, music.artworkAccentColor.opacity(0.7)],
                             startPoint: .leading,
                             endPoint: .trailing
                         )
                     )
                     .frame(width: max(4, geo.size.width * CGFloat(progress)))
+                    .shadow(color: music.artworkAccentColor.opacity(0.55), radius: 3)
             }
         }
         .frame(height: 2.2)

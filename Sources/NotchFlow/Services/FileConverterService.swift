@@ -9,6 +9,7 @@ enum ConversionOutputFormat: String, CaseIterable, Identifiable {
     case jpg = "JPG"
     case png = "PNG"
     case heic = "HEIC"
+    case gif = "GIF"
     case pdf = "PDF"
 
     var id: String { rawValue }
@@ -18,6 +19,7 @@ enum ConversionOutputFormat: String, CaseIterable, Identifiable {
         case .jpg: return "jpg"
         case .png: return "png"
         case .heic: return "heic"
+        case .gif: return "gif"
         case .pdf: return "pdf"
         }
     }
@@ -27,6 +29,7 @@ enum ConversionOutputFormat: String, CaseIterable, Identifiable {
         case .jpg: return .jpeg
         case .png: return .png
         case .heic: return .heic
+        case .gif: return .gif
         case .pdf: return .pdf
         }
     }

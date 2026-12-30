@@ -175,7 +175,7 @@ struct CurrencyView: View {
                 ]
 
                 LazyVGrid(columns: gridCols, spacing: 8) {
-                    ForEach(currency.quickConversions, id: \.info.code) { entry in
+                    ForEach(Array(currency.quickConversions.enumerated()), id: \.element.info.code) { idx, entry in
                         Button(action: {
                             copyValue(entry.value, code: entry.info.code)
                         }) {
@@ -189,6 +189,7 @@ struct CurrencyView: View {
                                         Image(systemName: "checkmark.circle.fill")
                                             .font(.system(size: 10))
                                             .foregroundColor(.green)
+                                            .symbolEffect(.bounce, value: currency.copiedCode)
                                     } else {
                                         Text(entry.info.symbol)
                                             .font(.system(size: 10, weight: .semibold))
@@ -215,8 +216,10 @@ struct CurrencyView: View {
                                     )
                             )
                             .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            .cursorSpecularGlow(cornerRadius: 11, color: .mint)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
+                        .staggeredEntrance(index: idx)
                         .help("Click to copy \(entry.info.code) value")
                     }
                 }

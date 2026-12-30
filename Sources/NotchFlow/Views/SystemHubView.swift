@@ -130,6 +130,8 @@ struct LiveSystemStatsView: View {
                 .frame(maxWidth: .infinity)
                 .background(Color.white.opacity(0.06))
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .cursorSpecularGlow(cornerRadius: 12, color: cpuColor)
+                .staggeredEntrance(index: 0)
 
                 // RAM Card
                 VStack(alignment: .leading, spacing: 6) {
@@ -172,6 +174,8 @@ struct LiveSystemStatsView: View {
                 .frame(maxWidth: .infinity)
                 .background(Color.white.opacity(0.06))
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .cursorSpecularGlow(cornerRadius: 12, color: .purple)
+                .staggeredEntrance(index: 1)
 
                 // Network Speed Card
                 VStack(alignment: .leading, spacing: 6) {
@@ -212,6 +216,8 @@ struct LiveSystemStatsView: View {
                 .frame(maxWidth: .infinity)
                 .background(Color.white.opacity(0.06))
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .cursorSpecularGlow(cornerRadius: 12, color: .mint)
+                .staggeredEntrance(index: 2)
             }
 
             // Bottom: Rich Battery Health & Power Card
@@ -339,18 +345,57 @@ private struct SparklineBars: View {
     let color: Color
 
     var body: some View {
-        GeometryReader { geo in
-            HStack(alignment: .bottom, spacing: 2) {
-                ForEach(Array(values.enumerated()), id: \.offset) { idx, val in
-                    let norm = max(0.08, min(1.0, val / max(0.001, maxVal)))
-                    let opacity = 0.35 + (Double(idx) / Double(max(1, values.count))) * 0.65
-                    Capsule()
-                        .fill(color.opacity(opacity))
-                        .frame(height: max(3, geo.size.height * CGFloat(norm)))
-                        .animation(.easeOut(duration: 0.25), value: norm)
-                }
+        Canvas { context, size in
+            guard values.count >= 2, size.width > 4, size.height > 4 else { return }
+            let denom = max(0.001, maxVal)
+            let stepX = size.width / CGFloat(values.count - 1)
+            let padY: CGFloat = 3
+
+            let points: [CGPoint] = values.enumerated().map { idx, val in
+                let norm = max(0.04, min(1.0, val / denom))
+                let x = CGFloat(idx) * stepX
+                let y = size.height - padY - (size.height - padY * 2) * CGFloat(norm)
+                return CGPoint(x: x, y: y)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+
+            var linePath = Path()
+            linePath.move(to: points[0])
+            for i in 1..<points.count {
+                let prev = points[i - 1]
+                let curr = points[i]
+                let mid = CGPoint(x: (prev.x + curr.x) / 2, y: (prev.y + curr.y) / 2)
+                linePath.addQuadCurve(to: mid, control: prev)
+            }
+            if let last = points.last {
+                linePath.addLine(to: last)
+            }
+
+            var areaPath = linePath
+            if let last = points.last, let first = points.first {
+                areaPath.addLine(to: CGPoint(x: last.x, y: size.height))
+                areaPath.addLine(to: CGPoint(x: first.x, y: size.height))
+                areaPath.closeSubpath()
+            }
+
+            context.fill(
+                areaPath,
+                with: .linearGradient(
+                    Gradient(colors: [color.opacity(0.38), color.opacity(0.02)]),
+                    startPoint: CGPoint(x: 0, y: 0),
+                    endPoint: CGPoint(x: 0, y: size.height)
+                )
+            )
+
+            context.stroke(
+                linePath,
+                with: .color(color),
+                style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round)
+            )
+
+            if let last = points.last {
+                let dotRect = CGRect(x: last.x - 3, y: last.y - 3, width: 6, height: 6)
+                context.fill(Path(ellipseIn: dotRect), with: .color(color))
+            }
         }
     }
 }

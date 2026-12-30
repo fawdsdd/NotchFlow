@@ -4,6 +4,36 @@ import UniformTypeIdentifiers
 struct NotchContainerView: View {
     @ObservedObject var state: NotchState
 
+    private var dynamicAccent: Color {
+        if state.isDragTargeted {
+            return .cyan
+        }
+        if let hud = state.hudService.activeHUD {
+            switch hud {
+            case .volume(_, let muted): return muted ? .red : .green
+            case .brightness: return .yellow
+            case .batteryPluggedIn: return .green
+            case .batteryUnplugged: return .white
+            case .batteryLow: return .red
+            case .timerCompleted(_, _, let color): return color
+            }
+        }
+        if !state.isExpanded && state.ledService.isEnabled {
+            return state.ledService.theme.color
+        }
+        if state.activeTab == .music || (!state.isExpanded && state.musicService.track.hasTrack) {
+            return state.musicService.artworkAccentColor
+        }
+        return state.activeTab.accentColor
+    }
+
+    private var shouldAnimateRim: Bool {
+        state.isDragTargeted ||
+        state.hasActiveHUD ||
+        state.ledService.isEnabled ||
+        (state.isExpanded && state.musicService.track.isPlaying)
+    }
+
     var body: some View {
         let size = state.isExpanded ? state.expandedSize : state.compactSize
         let topCorner: CGFloat = state.isExpanded ? 18 : 10
@@ -12,51 +42,47 @@ struct NotchContainerView: View {
 
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                // Deep obsidian base + dynamic ambient spotlight glow tied to active tab
+                // Deep obsidian base + dynamic ambient spotlight glow tied to active tab or album cover
                 shape
                     .fill(Color.black)
                     .overlay(
                         RadialGradient(
                             colors: [
-                                state.activeTab.accentColor.opacity(state.isExpanded ? 0.16 : 0.0),
+                                dynamicAccent.opacity(state.isExpanded ? 0.20 : (state.hasActiveHUD ? 0.16 : 0.0)),
                                 Color.clear
                             ],
                             center: .top,
                             startRadius: 10,
-                            endRadius: 280
+                            endRadius: state.isExpanded ? 300 : 180
                         )
                         .clipShape(shape)
-                        .animation(.easeInOut(duration: 0.45), value: state.activeTab)
+                        .animation(.easeInOut(duration: 0.55), value: dynamicAccent)
                         .animation(.easeInOut(duration: 0.35), value: state.isExpanded)
                     )
                     .overlay(
-                        shape
-                            .strokeBorder(
-                                state.isDragTargeted
-                                    ? LinearGradient(colors: [.cyan, .pink], startPoint: .leading, endPoint: .trailing)
-                                    : LinearGradient(
-                                        colors: [
-                                            Color.white.opacity(state.isExpanded ? 0.16 : 0.05),
-                                            state.activeTab.accentColor.opacity(state.isExpanded ? 0.22 : 0.02),
-                                            Color.white.opacity(state.isExpanded ? 0.08 : 0.03)
-                                        ],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                lineWidth: state.isDragTargeted ? 2.0 : 1.0
-                            )
+                        NotchRimShimmer(
+                            shape: shape,
+                            accentColor: dynamicAccent,
+                            isActive: shouldAnimateRim
+                        )
                     )
                     .shadow(
-                        color: Color.black.opacity(state.isExpanded ? 0.62 : 0.28),
-                        radius: state.isExpanded ? 22 : 6,
+                        color: Color.black.opacity(state.isExpanded ? 0.65 : 0.30),
+                        radius: state.isExpanded ? 24 : 7,
                         x: 0,
-                        y: state.isExpanded ? 10 : 2
+                        y: state.isExpanded ? 11 : 2
+                    )
+                    .shadow(
+                        color: dynamicAccent.opacity(state.hasActiveHUD || state.isDragTargeted ? 0.24 : 0.0),
+                        radius: 14,
+                        x: 0,
+                        y: 4
                     )
 
                 if state.isExpanded {
                     ExpandedNotchView(state: state)
                         .padding(.horizontal, topCorner)
-                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+                        .transition(.liquidMorph)
                 } else {
                     CompactNotchView(
                         state: state,
@@ -73,12 +99,12 @@ struct NotchContainerView: View {
                 }
             }
             .frame(width: size.width, height: size.height)
-            .animation(.spring(response: 0.36, dampingFraction: 0.82), value: state.isExpanded)
-            .animation(.spring(response: 0.30, dampingFraction: 0.86), value: state.shouldShowCompactLyricBar)
-            .animation(.spring(response: 0.30, dampingFraction: 0.86), value: state.liveLyricsStyle)
-            .animation(.spring(response: 0.28, dampingFraction: 0.80), value: state.hasActiveHUD)
-            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: state.ledService.isEnabled)
-            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: state.hasBelowNotchStrip)
+            .animation(.spring(response: 0.36, dampingFraction: 0.80), value: state.isExpanded)
+            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: state.shouldShowCompactLyricBar)
+            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: state.liveLyricsStyle)
+            .animation(.spring(response: 0.28, dampingFraction: 0.78), value: state.hasActiveHUD)
+            .animation(.spring(response: 0.30, dampingFraction: 0.82), value: state.ledService.isEnabled)
+            .animation(.spring(response: 0.30, dampingFraction: 0.82), value: state.hasBelowNotchStrip)
             .onDrop(of: [.fileURL, .image, .text], isTargeted: $state.isDragTargeted) { providers in
                 handleCompactDrop(providers: providers)
             }

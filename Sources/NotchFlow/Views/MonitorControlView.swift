@@ -191,9 +191,11 @@ private struct UtilityToggleCard: View {
                     Circle()
                         .fill(isActive ? accent : Color.white.opacity(0.12))
                         .frame(width: 32, height: 32)
+                        .shadow(color: isActive ? accent.opacity(0.55) : .clear, radius: 6)
                     Image(systemName: icon)
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundColor(isActive ? .black : .white.opacity(0.85))
+                        .symbolEffect(.bounce, value: isActive)
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -216,9 +218,10 @@ private struct UtilityToggleCard: View {
                     .strokeBorder(isActive ? accent.opacity(0.6) : Color.white.opacity(0.08), lineWidth: 1)
             )
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .cursorSpecularGlow(cornerRadius: 12, color: accent)
             .opacity(isEnabled ? 1.0 : 0.45)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
         .disabled(!isEnabled)
     }
 }

@@ -6,6 +6,8 @@ struct MusicLyricsView: View {
 
     @State private var isScrubbing = false
     @State private var scrubPosition: TimeInterval = 0
+    @State private var artTiltX: Double = 0
+    @State private var artTiltY: Double = 0
 
     var body: some View {
         HStack(spacing: 14) {
@@ -27,6 +29,10 @@ struct MusicLyricsView: View {
         .padding(.bottom, 12)
     }
 
+    private var accent: Color {
+        music.artworkAccentColor
+    }
+
     // MARK: - Player Column
 
     private var playerColumn: some View {
@@ -40,12 +46,14 @@ struct MusicLyricsView: View {
                             .aspectRatio(contentMode: .fill)
                             .frame(width: 68, height: 68)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .shadow(color: Color.pink.opacity(0.28), radius: 10, x: 0, y: 4)
+                            .shadow(color: accent.opacity(music.track.isPlaying ? 0.45 : 0.16), radius: 12, x: 0, y: 4)
+                            .scaleEffect(music.track.isPlaying ? 1.0 : 0.94)
+                            .animation(.spring(response: 0.38, dampingFraction: 0.74), value: music.track.isPlaying)
                     } else {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(
                                 LinearGradient(
-                                    colors: [Color.pink.opacity(0.45), Color.purple.opacity(0.35)],
+                                    colors: [accent.opacity(0.45), Color.purple.opacity(0.35)],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
@@ -56,6 +64,22 @@ struct MusicLyricsView: View {
                                     .font(.system(size: 26, weight: .semibold))
                                     .foregroundColor(.white.opacity(0.85))
                             )
+                    }
+                }
+                .rotation3DEffect(.degrees(artTiltX), axis: (x: 1, y: 0, z: 0))
+                .rotation3DEffect(.degrees(artTiltY), axis: (x: 0, y: 1, z: 0))
+                .animation(.spring(response: 0.28, dampingFraction: 0.72), value: artTiltX)
+                .animation(.spring(response: 0.28, dampingFraction: 0.72), value: artTiltY)
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let pt):
+                        let nx = max(-1, min(1, (pt.x / 34.0) - 1.0))
+                        let ny = max(-1, min(1, (pt.y / 34.0) - 1.0))
+                        artTiltY = Double(nx) * 11.0
+                        artTiltX = Double(-ny) * 11.0
+                    case .ended:
+                        artTiltX = 0
+                        artTiltY = 0
                     }
                 }
                 .onTapGesture {
@@ -98,8 +122,9 @@ struct MusicLyricsView: View {
                             .frame(height: 5)
 
                         Capsule()
-                            .fill(Color.pink)
+                            .fill(LinearGradient(colors: [accent, accent.opacity(0.8)], startPoint: .leading, endPoint: .trailing))
                             .frame(width: width * progress, height: 5)
+                            .shadow(color: accent.opacity(0.5), radius: 4)
                     }
                     .frame(height: 14)
                     .contentShape(Rectangle())
@@ -134,7 +159,7 @@ struct MusicLyricsView: View {
                 .foregroundColor(.white.opacity(0.48))
             }
 
-            // Playback Controls
+            // Playback Controls with tactile spring press & native symbol morph
             HStack(spacing: 22) {
                 Spacer()
 
@@ -143,7 +168,7 @@ struct MusicLyricsView: View {
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(.white.opacity(0.9))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.86))
 
                 Button(action: {
                     if music.track.hasTrack || music.isMusicRunning {
@@ -155,21 +180,23 @@ struct MusicLyricsView: View {
                     ZStack {
                         Circle()
                             .fill(Color.white)
-                            .frame(width: 38, height: 38)
+                            .frame(width: 40, height: 40)
+                            .shadow(color: accent.opacity(0.35), radius: 8, y: 2)
                         Image(systemName: music.track.isPlaying ? "pause.fill" : "play.fill")
                             .font(.system(size: 16, weight: .bold))
                             .foregroundColor(.black)
                             .offset(x: music.track.isPlaying ? 0 : 1)
+                            .contentTransition(.symbolEffect(.replace))
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.88))
 
                 Button(action: { music.nextTrack() }) {
                     Image(systemName: "forward.fill")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(.white.opacity(0.9))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.86))
 
                 Spacer()
             }
@@ -182,7 +209,7 @@ struct MusicLyricsView: View {
 
                 CustomSliderView(
                     value: Double(music.track.volume) / 100.0,
-                    accentColor: .pink,
+                    accentColor: accent,
                     leadingIcon: "music.note",
                     onChange: { ratio in
                         music.setMusicVolume(Int(round(ratio * 100)))
@@ -193,6 +220,7 @@ struct MusicLyricsView: View {
             Spacer(minLength: 0)
         }
         .padding(.top, 4)
+        .animation(.easeInOut(duration: 0.5), value: accent)
     }
 
     // MARK: - Live Synced Lyrics Column
@@ -203,7 +231,7 @@ struct MusicLyricsView: View {
             HStack(spacing: 6) {
                 Image(systemName: "quote.bubble.fill")
                     .font(.system(size: 11))
-                    .foregroundColor(.pink)
+                    .foregroundColor(accent)
 
                 Text(lyricsHeaderTitle)
                     .font(.system(size: 11, weight: .semibold))
@@ -320,6 +348,7 @@ struct MusicLyricsView: View {
 
                     ForEach(Array(lyrics.lines.enumerated()), id: \.element.id) { index, line in
                         let isActive = (index == lyrics.activeLineIndex)
+                        let distance = abs(index - (lyrics.activeLineIndex ?? 0))
                         let isPast = (lyrics.activeLineIndex ?? -1) > index
 
                         Button(action: {
@@ -328,12 +357,14 @@ struct MusicLyricsView: View {
                             Text(line.text)
                                 .font(.system(size: isActive ? 14.5 : 12.5, weight: isActive ? .bold : .medium, design: .rounded))
                                 .foregroundColor(
-                                    isActive ? .white : (isPast ? .white.opacity(0.32) : .white.opacity(0.54))
+                                    isActive ? .white : (isPast ? .white.opacity(0.30) : .white.opacity(0.56))
                                 )
+                                .shadow(color: isActive ? accent.opacity(0.65) : .clear, radius: isActive ? 8 : 0)
+                                .blur(radius: isActive ? 0 : (distance > 2 ? 0.9 : 0.25))
                                 .multilineTextAlignment(.leading)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .scaleEffect(isActive ? 1.02 : 1.0, anchor: .leading)
-                                .animation(.easeInOut(duration: 0.22), value: isActive)
+                                .scaleEffect(isActive ? 1.025 : 1.0, anchor: .leading)
+                                .animation(.spring(response: 0.32, dampingFraction: 0.80), value: isActive)
                         }
                         .buttonStyle(.plain)
                         .id(line.id)
