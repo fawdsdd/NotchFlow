@@ -40,50 +40,81 @@ struct FocusHubView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            // Animated sub-mode switcher
+            // Unified Liquid Glass sub-mode switcher
             HStack {
                 HStack(spacing: 2) {
                     ForEach(FocusSubMode.allCases) { mode in
+                        let isSelected = (subMode == mode)
                         Button(action: {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            withAnimation(NotchSpring.snappy) {
                                 subMode = mode
                             }
                         }) {
                             HStack(spacing: 5) {
                                 Image(systemName: mode.icon)
                                     .font(.system(size: 10, weight: .semibold))
+                                    .foregroundColor(isSelected ? .white : .white.opacity(0.55))
                                 Text(mode.rawValue)
-                                    .font(.system(size: 10.5, weight: subMode == mode ? .semibold : .medium))
+                                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium, design: .rounded))
 
                                 if mode == .timers && !timerService.runningTimers.isEmpty {
                                     Text("\(timerService.runningTimers.count)")
                                         .font(.system(size: 9, weight: .bold, design: .rounded))
-                                        .foregroundColor(.orange)
+                                        .padding(.horizontal, 4.5)
+                                        .padding(.vertical, 0.5)
+                                        .background(Color.white.opacity(0.16))
+                                        .foregroundColor(.white)
+                                        .clipShape(Capsule())
                                 } else if mode == .led && ledService.isEnabled {
                                     Circle()
                                         .fill(ledService.theme.color)
-                                        .frame(width: 6, height: 6)
-                                        .shadow(color: ledService.theme.color, radius: 4)
+                                        .frame(width: 5.5, height: 5.5)
+                                        .shadow(color: ledService.theme.color.opacity(0.75), radius: 3)
                                 }
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4.5)
-                            .foregroundColor(subMode == mode ? .white : .white.opacity(0.58))
+                            .foregroundColor(isSelected ? .white : .white.opacity(0.58))
                             .background {
-                                if subMode == mode {
+                                if isSelected {
                                     Capsule()
-                                        .fill(Color.orange.opacity(0.28))
-                                        .overlay(Capsule().strokeBorder(Color.orange.opacity(0.55), lineWidth: 0.8))
+                                        .fill(Color.white.opacity(0.15))
+                                        .overlay(
+                                            Capsule()
+                                                .strokeBorder(
+                                                    LinearGradient(
+                                                        colors: [Color.white.opacity(0.32), Color.white.opacity(0.08)],
+                                                        startPoint: .top,
+                                                        endPoint: .bottom
+                                                    ),
+                                                    lineWidth: 0.85
+                                                )
+                                        )
                                         .matchedGeometryEffect(id: "focusSubPill", in: modeNS)
                                 }
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
                     }
                 }
-                .padding(2)
-                .background(Color.white.opacity(0.06))
-                .clipShape(Capsule())
+                .padding(2.5)
+                .background(
+                    ZStack {
+                        Capsule().fill(Color.black.opacity(0.32))
+                        Capsule().fill(.ultraThinMaterial)
+                    }
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.18), Color.white.opacity(0.05)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 0.8
+                        )
+                )
 
                 Spacer()
             }
@@ -93,17 +124,17 @@ struct FocusHubView: View {
                 switch subMode {
                 case .timers:
                     timersBody
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.98)), removal: .opacity))
+                        .transition(.liquidMorph)
                 case .events:
                     eventsBody
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.98)), removal: .opacity))
+                        .transition(.liquidMorph)
                 case .led:
                     ledBannerBody
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.98)), removal: .opacity))
+                        .transition(.liquidMorph)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: subMode)
+            .animation(NotchSpring.snappy, value: subMode)
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
@@ -116,15 +147,19 @@ struct FocusHubView: View {
         HStack(spacing: 12) {
             // Left: Pomodoro + Quick/Custom Timer creator
             VStack(alignment: .leading, spacing: 9) {
-                // Pomodoro 25/5 quick launch card
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
+                // Pomodoro 25/5 quick launch card (clean Liquid Glass)
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: 5) {
                         Image(systemName: "flame.fill")
-                            .font(.system(size: 11))
-                            .foregroundColor(Color(red: 1.0, green: 0.36, blue: 0.44))
-                        Text("Pomodoro Focus (25 / 5)")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(.white)
+                            .font(.system(size: 10.5))
+                            .foregroundColor(.white.opacity(0.85))
+                        Text("Pomodoro Focus")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundColor(.white.opacity(0.92))
+                        Spacer()
+                        Text("25 / 5")
+                            .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                            .foregroundColor(.white.opacity(0.45))
                     }
 
                     HStack(spacing: 6) {
@@ -133,24 +168,13 @@ struct FocusHubView: View {
                         pomoButton(title: "15m Long", phase: .longBreak)
                     }
                 }
-                .padding(9)
-                .background(
-                    LinearGradient(
-                        colors: [Color.orange.opacity(0.14), Color.pink.opacity(0.10)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.orange.opacity(0.32), lineWidth: 1)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(10)
+                .liquidGlassSurface(cornerRadius: 13, tint: .white, tintOpacity: 0.045)
 
-                // Quick Timer creator
-                VStack(alignment: .leading, spacing: 7) {
+                // Quick & Custom Timer creator
+                VStack(alignment: .leading, spacing: 8) {
                     Text("Quick & Custom Timer")
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                         .foregroundColor(.white.opacity(0.75))
 
                     HStack(spacing: 5) {
@@ -159,14 +183,18 @@ struct FocusHubView: View {
                                 timerService.addTimer(label: "\(mins)m Timer", minutes: mins, color: customTimerColor)
                             }) {
                                 Text("+\(mins)m")
-                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 5)
-                                    .background(Color.white.opacity(0.09))
-                                    .foregroundColor(.white.opacity(0.9))
-                                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                    .background(Color.white.opacity(0.08))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                                            .strokeBorder(Color.white.opacity(0.11), lineWidth: 0.7)
+                                    )
+                                    .foregroundColor(.white.opacity(0.88))
+                                    .clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TactileSpringButtonStyle(scale: 0.94))
                         }
                     }
 
@@ -176,47 +204,64 @@ struct FocusHubView: View {
                             .font(.system(size: 11))
                             .foregroundColor(.white)
                             .padding(.horizontal, 8)
-                            .padding(.vertical, 5)
-                            .background(Color.white.opacity(0.08))
-                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .padding(.vertical, 5.5)
+                            .background(Color.black.opacity(0.28))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.75)
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3) {
                             Button(action: { customMinutes = max(1, customMinutes - 1) }) {
                                 Image(systemName: "minus")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .frame(width: 18, height: 18)
-                                    .background(Color.white.opacity(0.1))
+                                    .font(.system(size: 8.5, weight: .bold))
+                                    .frame(width: 19, height: 19)
+                                    .background(Color.white.opacity(0.09))
                                     .clipShape(Circle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
 
                             Text("\(customMinutes)m")
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                                 .frame(minWidth: 28)
 
                             Button(action: { customMinutes = min(180, customMinutes + 1) }) {
                                 Image(systemName: "plus")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .frame(width: 18, height: 18)
-                                    .background(Color.white.opacity(0.1))
+                                    .font(.system(size: 8.5, weight: .bold))
+                                    .frame(width: 19, height: 19)
+                                    .background(Color.white.opacity(0.09))
                                     .clipShape(Circle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
                         }
-                        .foregroundColor(.white)
+                        .padding(.horizontal, 3)
+                        .padding(.vertical, 2)
+                        .background(Color.black.opacity(0.22))
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.09), lineWidth: 0.7))
+                        .clipShape(Capsule())
+                        .foregroundColor(.white.opacity(0.92))
                     }
 
                     HStack {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 6) {
                             ForEach(TimerPresetColor.allCases) { swatch in
-                                Circle()
-                                    .fill(swatch.color)
-                                    .frame(width: 13, height: 13)
-                                    .overlay(
-                                        Circle()
-                                            .strokeBorder(Color.white, lineWidth: customTimerColor == swatch ? 1.8 : 0)
-                                    )
-                                    .onTapGesture { customTimerColor = swatch }
+                                let selected = (customTimerColor == swatch)
+                                Button(action: {
+                                    withAnimation(NotchSpring.snappy) {
+                                        customTimerColor = swatch
+                                    }
+                                }) {
+                                    Circle()
+                                        .fill(swatch.color.opacity(selected ? 0.95 : 0.65))
+                                        .frame(width: 10.5, height: 10.5)
+                                        .padding(2.5)
+                                        .overlay(
+                                            Circle()
+                                                .strokeBorder(Color.white.opacity(selected ? 0.85 : 0), lineWidth: 1.2)
+                                        )
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
 
@@ -230,31 +275,34 @@ struct FocusHubView: View {
                             )
                             customTimerLabel = ""
                         }) {
-                            Label("Start", systemImage: "play.fill")
-                                .font(.system(size: 10.5, weight: .bold))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 5)
-                                .background(customTimerColor.color)
-                                .foregroundColor(.black)
-                                .clipShape(Capsule())
+                            HStack(spacing: 4.5) {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 8.5, weight: .bold))
+                                Text("Start")
+                                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            }
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 5.5)
+                            .background(Color.white.opacity(0.92))
+                            .foregroundColor(.black)
+                            .clipShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
                     }
                 }
-                .padding(9)
-                .background(Color.white.opacity(0.05))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(10)
+                .liquidGlassSurface(cornerRadius: 13, tint: .white, tintOpacity: 0.045)
 
                 Spacer(minLength: 0)
             }
-            .frame(width: 268)
+            .frame(width: 274)
 
             // Right: Running & Paused Timers List
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Active Timers")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.82))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundColor(.white.opacity(0.86))
                     Spacer()
                     Text("Stays live beside notch")
                         .font(.system(size: 9.5))
@@ -262,22 +310,27 @@ struct FocusHubView: View {
                 }
 
                 if timerService.timers.isEmpty {
-                    VStack(spacing: 6) {
-                        Image(systemName: "timer")
-                            .font(.system(size: 26))
-                            .foregroundColor(.white.opacity(0.28))
+                    VStack(spacing: 8) {
+                        ZStack {
+                            Circle()
+                                .fill(Color.white.opacity(0.06))
+                                .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.8))
+                                .frame(width: 40, height: 40)
+                            Image(systemName: "timer")
+                                .font(.system(size: 17, weight: .medium))
+                                .foregroundColor(.white.opacity(0.48))
+                        }
                         Text("No active timers")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.75))
-                        Text("Start a Pomodoro or countdown — its glowing ring & live time stay visible beside your notch.")
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundColor(.white.opacity(0.82))
+                        Text("Start a Pomodoro or countdown — its progress ring & live time stay visible beside your notch.")
                             .font(.system(size: 10.5))
                             .foregroundColor(.white.opacity(0.45))
                             .multilineTextAlignment(.center)
-                            .padding(.horizontal, 14)
+                            .padding(.horizontal, 18)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.white.opacity(0.04))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .liquidGlassSurface(cornerRadius: 13, tint: .white, tintOpacity: 0.035)
                 } else {
                     ScrollView(.vertical, showsIndicators: false) {
                         LazyVStack(spacing: 7) {
@@ -299,19 +352,32 @@ struct FocusHubView: View {
 
     private func pomoButton(title: String, phase: PomodoroPhase) -> some View {
         Button(action: { timerService.startPomodoro(phase: phase) }) {
-            Text(title)
-                .font(.system(size: 10, weight: .bold, design: .rounded))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-                .background(phase.accentColor.color.opacity(0.24))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(phase.accentColor.color.opacity(0.5), lineWidth: 0.8)
-                )
-                .foregroundColor(.white)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            HStack(spacing: 4.5) {
+                Circle()
+                    .fill(phase.accentColor.color.opacity(0.9))
+                    .frame(width: 5.5, height: 5.5)
+                Text(title)
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6.5)
+            .background(Color.white.opacity(0.08))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.20), Color.white.opacity(0.06)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.8
+                    )
+            )
+            .foregroundColor(.white.opacity(0.92))
+            .clipShape(RoundedRectangle(cornerRadius: 8.5, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
     }
 
     // MARK: - 2. "___ Days Left" Special Event Countdowns
@@ -321,15 +387,19 @@ struct FocusHubView: View {
             // Left: Add Special Event form
             VStack(alignment: .leading, spacing: 8) {
                 Text("Add Special Countdown")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .foregroundColor(.white.opacity(0.9))
 
                 HStack(spacing: 6) {
                     Text(eventEmoji)
-                        .font(.system(size: 18))
+                        .font(.system(size: 17))
                         .frame(width: 28, height: 28)
-                        .background(Color.white.opacity(0.1))
-                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .background(Color.white.opacity(0.08))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.7)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
 
                     TextField("Event name (e.g. Japan Trip)", text: $eventTitle)
                         .textFieldStyle(.plain)
@@ -337,30 +407,39 @@ struct FocusHubView: View {
                         .foregroundColor(.white)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 6)
-                        .background(Color.white.opacity(0.08))
+                        .background(Color.black.opacity(0.28))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.75)
+                        )
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
 
                 // Quick Emoji Strip
                 HStack(spacing: 4) {
                     ForEach(quickEmojis, id: \.self) { em in
+                        let selected = (eventEmoji == em)
                         Button(action: { eventEmoji = em }) {
                             Text(em)
                                 .font(.system(size: 13))
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 3)
-                                .background(eventEmoji == em ? Color.white.opacity(0.2) : Color.white.opacity(0.04))
-                                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .padding(.vertical, 3.5)
+                                .background(selected ? Color.white.opacity(0.16) : Color.white.opacity(0.04))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                                        .strokeBorder(Color.white.opacity(selected ? 0.28 : 0.06), lineWidth: 0.7)
+                                )
+                                .clipShape(RoundedRectangle(cornerRadius: 6.5, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.94))
                     }
                 }
 
                 // Target Date Picker
                 HStack {
-                    Text("Date")
+                    Text("Target Date")
                         .font(.system(size: 10.5, weight: .medium))
-                        .foregroundColor(.white.opacity(0.65))
+                        .foregroundColor(.white.opacity(0.62))
                     Spacer()
                     DatePicker("", selection: $eventDate, displayedComponents: .date)
                         .labelsHidden()
@@ -370,16 +449,24 @@ struct FocusHubView: View {
                 }
 
                 HStack {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 6) {
                         ForEach(TimerPresetColor.allCases) { swatch in
-                            Circle()
-                                .fill(swatch.color)
-                                .frame(width: 13, height: 13)
-                                .overlay(
-                                    Circle()
-                                        .strokeBorder(Color.white, lineWidth: eventColor == swatch ? 1.8 : 0)
-                                )
-                                .onTapGesture { eventColor = swatch }
+                            let selected = (eventColor == swatch)
+                            Button(action: {
+                                withAnimation(NotchSpring.snappy) {
+                                    eventColor = swatch
+                                }
+                            }) {
+                                Circle()
+                                    .fill(swatch.color.opacity(selected ? 0.95 : 0.65))
+                                    .frame(width: 10.5, height: 10.5)
+                                    .padding(2.5)
+                                    .overlay(
+                                        Circle()
+                                            .strokeBorder(Color.white.opacity(selected ? 0.85 : 0), lineWidth: 1.2)
+                                    )
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
 
@@ -391,6 +478,7 @@ struct FocusHubView: View {
                         .foregroundColor(.white.opacity(0.75))
                 }
 
+                let isDisabled = eventTitle.trimmingCharacters(in: .whitespaces).isEmpty
                 Button(action: {
                     timerService.addEvent(
                         title: eventTitle,
@@ -405,29 +493,28 @@ struct FocusHubView: View {
                         Image(systemName: "plus.circle.fill")
                         Text("Add Days Left Event")
                     }
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 7)
-                    .background(eventTitle.trimmingCharacters(in: .whitespaces).isEmpty ? Color.white.opacity(0.1) : eventColor.color)
-                    .foregroundColor(eventTitle.trimmingCharacters(in: .whitespaces).isEmpty ? .white.opacity(0.4) : .black)
+                    .background(isDisabled ? Color.white.opacity(0.08) : Color.white.opacity(0.92))
+                    .foregroundColor(isDisabled ? .white.opacity(0.35) : .black)
                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 }
-                .buttonStyle(.plain)
-                .disabled(eventTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.97))
+                .disabled(isDisabled)
 
                 Spacer(minLength: 0)
             }
             .padding(10)
-            .background(Color.white.opacity(0.05))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .frame(width: 264)
+            .liquidGlassSurface(cornerRadius: 13, tint: .white, tintOpacity: 0.045)
+            .frame(width: 268)
 
             // Right: Countdown Events List
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Your Countdowns (\(timerService.events.count))")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.85))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundColor(.white.opacity(0.86))
                     Spacer()
                     Text("Pin 1 to peek on notch")
                         .font(.system(size: 9.5))
@@ -435,22 +522,27 @@ struct FocusHubView: View {
                 }
 
                 if timerService.events.isEmpty {
-                    VStack(spacing: 6) {
-                        Image(systemName: "calendar.badge.clock")
-                            .font(.system(size: 26))
-                            .foregroundColor(.white.opacity(0.28))
+                    VStack(spacing: 8) {
+                        ZStack {
+                            Circle()
+                                .fill(Color.white.opacity(0.06))
+                                .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.8))
+                                .frame(width: 40, height: 40)
+                            Image(systemName: "calendar.badge.clock")
+                                .font(.system(size: 17, weight: .medium))
+                                .foregroundColor(.white.opacity(0.48))
+                        }
                         Text("No special events yet")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.75))
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundColor(.white.opacity(0.82))
                         Text("Add trips, exams, birthdays, or launches to count down how many days are left.")
                             .font(.system(size: 10.5))
                             .foregroundColor(.white.opacity(0.45))
                             .multilineTextAlignment(.center)
-                            .padding(.horizontal, 14)
+                            .padding(.horizontal, 18)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.white.opacity(0.04))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .liquidGlassSurface(cornerRadius: 13, tint: .white, tintOpacity: 0.035)
                 } else {
                     ScrollView(.vertical, showsIndicators: false) {
                         LazyVStack(spacing: 7) {
@@ -475,13 +567,17 @@ struct FocusHubView: View {
         VStack(spacing: 10) {
             // Live Glowing LED Preview Strip
             ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.black)
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(Color.black.opacity(0.85))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(ledService.theme.color.opacity(ledService.isEnabled ? 0.65 : 0.22), lineWidth: 1.2)
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .strokeBorder(
+                                ledService.isEnabled
+                                    ? ledService.theme.color.opacity(0.45)
+                                    : Color.white.opacity(0.14),
+                                lineWidth: 1.0
+                            )
                     )
-                    .shadow(color: ledService.theme.color.opacity(ledService.isEnabled ? 0.28 : 0.0), radius: 10)
 
                 LEDMarqueeStrip(
                     message: ledService.message,
@@ -498,7 +594,7 @@ struct FocusHubView: View {
                 HStack(spacing: 7) {
                     Image(systemName: "text.bubble.fill")
                         .font(.system(size: 11))
-                        .foregroundColor(ledService.theme.color)
+                        .foregroundColor(.white.opacity(0.65))
                     TextField("Type your LED status message…", text: $ledService.message)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12, weight: .medium))
@@ -506,68 +602,83 @@ struct FocusHubView: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
-                .background(Color.white.opacity(0.08))
+                .background(Color.black.opacity(0.28))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.11), lineWidth: 0.8)
+                )
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
 
                 Button(action: {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                    withAnimation(NotchSpring.snappy) {
                         ledService.isEnabled.toggle()
                     }
                 }) {
                     HStack(spacing: 6) {
                         Circle()
-                            .fill(ledService.isEnabled ? Color.black : ledService.theme.color)
-                            .frame(width: 7, height: 7)
-                        Text(ledService.isEnabled ? "LED Active on Notch" : "Show on Notch")
-                            .font(.system(size: 11.5, weight: .bold))
+                            .fill(ledService.isEnabled ? ledService.theme.color : Color.white.opacity(0.45))
+                            .frame(width: 6.5, height: 6.5)
+                        Text(ledService.isEnabled ? "Active on Notch" : "Show on Notch")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7.5)
-                    .background(ledService.isEnabled ? ledService.theme.color : Color.white.opacity(0.12))
-                    .foregroundColor(ledService.isEnabled ? .black : .white)
+                    .background(ledService.isEnabled ? Color.white.opacity(0.92) : Color.white.opacity(0.10))
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(Color.white.opacity(ledService.isEnabled ? 0 : 0.16), lineWidth: 0.8)
+                    )
+                    .foregroundColor(ledService.isEnabled ? .black : .white.opacity(0.92))
                     .clipShape(Capsule())
-                    .shadow(color: ledService.isEnabled ? ledService.theme.color.opacity(0.45) : .clear, radius: 8)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
             }
 
             // Quick Presets
             HStack(spacing: 6) {
                 ForEach(LEDBannerService.presets, id: \.self) { preset in
+                    let isSelected = (ledService.message == preset)
                     Button(action: { ledService.applyPreset(preset) }) {
                         Text(preset)
                             .font(.system(size: 10, weight: .medium))
                             .lineLimit(1)
-                            .padding(.horizontal, 9)
+                            .padding(.horizontal, 9.5)
                             .padding(.vertical, 5)
-                            .background(ledService.message == preset ? ledService.theme.color.opacity(0.24) : Color.white.opacity(0.06))
-                            .foregroundColor(.white.opacity(0.9))
+                            .background(isSelected ? Color.white.opacity(0.16) : Color.white.opacity(0.06))
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(Color.white.opacity(isSelected ? 0.28 : 0.08), lineWidth: 0.7)
+                            )
+                            .foregroundColor(isSelected ? .white : .white.opacity(0.75))
                             .clipShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
                 }
             }
 
             // Color & Speed controls
             HStack(spacing: 16) {
-                HStack(spacing: 8) {
-                    Text("Glow Color")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.6))
+                HStack(spacing: 7) {
+                    Text("Color")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundColor(.white.opacity(0.55))
                     ForEach(LEDColorTheme.allCases) { theme in
-                        Circle()
-                            .fill(theme.color)
-                            .frame(width: 17, height: 17)
-                            .overlay(
-                                Circle()
-                                    .strokeBorder(Color.white, lineWidth: ledService.theme == theme ? 2 : 0)
-                            )
-                            .shadow(color: theme.color.opacity(ledService.theme == theme ? 0.7 : 0), radius: 5)
-                            .onTapGesture {
-                                withAnimation(.easeInOut(duration: 0.2)) {
-                                    ledService.theme = theme
-                                }
+                        let selected = (ledService.theme == theme)
+                        Button(action: {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                ledService.theme = theme
                             }
+                        }) {
+                            Circle()
+                                .fill(theme.color.opacity(selected ? 1.0 : 0.65))
+                                .frame(width: 13, height: 13)
+                                .padding(2.5)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(Color.white.opacity(selected ? 0.9 : 0), lineWidth: 1.3)
+                                )
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
 
@@ -575,19 +686,24 @@ struct FocusHubView: View {
 
                 HStack(spacing: 5) {
                     Text("Speed")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.6))
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundColor(.white.opacity(0.55))
                     ForEach(LEDScrollSpeed.allCases) { spd in
+                        let selected = (ledService.speed == spd)
                         Button(action: { ledService.speed = spd }) {
                             Text(spd.rawValue)
-                                .font(.system(size: 10, weight: .semibold))
-                                .padding(.horizontal, 8)
+                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .padding(.horizontal, 8.5)
                                 .padding(.vertical, 4)
-                                .background(ledService.speed == spd ? Color.white.opacity(0.22) : Color.white.opacity(0.06))
-                                .foregroundColor(ledService.speed == spd ? .white : .white.opacity(0.6))
+                                .background(selected ? Color.white.opacity(0.18) : Color.white.opacity(0.06))
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(Color.white.opacity(selected ? 0.28 : 0.08), lineWidth: 0.7)
+                                )
+                                .foregroundColor(selected ? .white : .white.opacity(0.60))
                                 .clipShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
                     }
                 }
             }
@@ -608,18 +724,17 @@ private struct TimerRowCard: View {
         HStack(spacing: 10) {
             ZStack {
                 Circle()
-                    .stroke(Color.white.opacity(0.12), lineWidth: 3.5)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 3.0)
                 Circle()
                     .trim(from: 0, to: max(0.02, 1.0 - timer.progress))
-                    .stroke(timer.color.color, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                    .stroke(timer.color.color, style: StrokeStyle(lineWidth: 3.0, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .shadow(color: timer.color.color.opacity(0.55), radius: 4)
                     .animation(.linear(duration: 0.45), value: timer.progress)
                 Image(systemName: timer.isPomodoro ? "flame.fill" : "timer")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(timer.color.color)
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundColor(.white.opacity(0.88))
             }
-            .frame(width: 30, height: 30)
+            .frame(width: 28, height: 28)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(timer.label)
@@ -628,23 +743,23 @@ private struct TimerRowCard: View {
                     .lineLimit(1)
                 Text(timer.isRunning ? "Running · Live on notch" : "Paused")
                     .font(.system(size: 9.5))
-                    .foregroundColor(timer.isRunning ? timer.color.color : .white.opacity(0.45))
+                    .foregroundColor(timer.isRunning ? .white.opacity(0.62) : .white.opacity(0.40))
             }
 
             Spacer()
 
             Text(timer.formattedRemaining)
-                .font(.system(size: 15, weight: .bold, design: .monospaced))
+                .font(.system(size: 14.5, weight: .bold, design: .monospaced))
                 .foregroundColor(.white)
                 .contentTransition(.numericText())
 
             HStack(spacing: 5) {
                 Button(action: onToggle) {
                     Image(systemName: timer.isRunning ? "pause.fill" : "play.fill")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.system(size: 10.5, weight: .bold))
                         .frame(width: 24, height: 24)
-                        .background(timer.color.color.opacity(0.24))
-                        .foregroundColor(timer.color.color)
+                        .background(Color.white.opacity(timer.isRunning ? 0.14 : 0.90))
+                        .foregroundColor(timer.isRunning ? .white : .black)
                         .clipShape(Circle())
                         .contentTransition(.symbolEffect(.replace))
                 }
@@ -652,7 +767,7 @@ private struct TimerRowCard: View {
 
                 Button(action: onReset) {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 9.5, weight: .semibold))
                         .frame(width: 22, height: 22)
                         .background(Color.white.opacity(0.08))
                         .foregroundColor(.white.opacity(0.75))
@@ -662,10 +777,10 @@ private struct TimerRowCard: View {
 
                 Button(action: onDelete) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 9.5, weight: .bold))
+                        .font(.system(size: 9, weight: .bold))
                         .frame(width: 22, height: 22)
-                        .background(Color.red.opacity(0.16))
-                        .foregroundColor(.red.opacity(0.85))
+                        .background(Color.white.opacity(0.08))
+                        .foregroundColor(.white.opacity(0.60))
                         .clipShape(Circle())
                 }
                 .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
@@ -675,11 +790,10 @@ private struct TimerRowCard: View {
         .padding(.vertical, 8)
         .liquidGlassSurface(
             cornerRadius: 12,
-            tint: timer.color.color,
-            tintOpacity: timer.isRunning ? 0.09 : 0.05,
-            accentBorder: timer.isRunning ? timer.color.color : nil
+            tint: .white,
+            tintOpacity: timer.isRunning ? 0.065 : 0.04
         )
-        .cursorSpecularGlow(cornerRadius: 12, color: timer.color.color)
+        .cursorSpecularGlow(cornerRadius: 12, color: .white)
     }
 }
 
@@ -697,38 +811,40 @@ private struct CountdownEventCard: View {
     var body: some View {
         HStack(spacing: 10) {
             ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(event.color.color.opacity(0.2))
+                RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+                    .fill(Color.white.opacity(0.08))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.7)
+                    )
                     .frame(width: 34, height: 34)
                 Text(event.emoji)
-                    .font(.system(size: 18))
+                    .font(.system(size: 17))
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(event.title)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(.white)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.94))
                     .lineLimit(1)
                 Text(Self.dateFormatter.string(from: event.targetDate))
                     .font(.system(size: 10))
-                    .foregroundColor(.white.opacity(0.54))
+                    .foregroundColor(.white.opacity(0.50))
             }
 
             Spacer()
 
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(event.daysLabel)
-                    .font(.system(size: 13.5, weight: .heavy, design: .rounded))
-                    .foregroundColor(event.color.color)
-            }
+            Text(event.daysLabel)
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .foregroundColor(event.color.color)
 
             HStack(spacing: 5) {
                 Button(action: onTogglePin) {
                     Image(systemName: event.isPinnedToNotch ? "pin.fill" : "pin")
-                        .font(.system(size: 10.5))
+                        .font(.system(size: 10))
                         .frame(width: 22, height: 22)
-                        .background(event.isPinnedToNotch ? Color.orange.opacity(0.26) : Color.white.opacity(0.08))
-                        .foregroundColor(event.isPinnedToNotch ? .orange : .white.opacity(0.65))
+                        .background(event.isPinnedToNotch ? Color.white.opacity(0.20) : Color.white.opacity(0.08))
+                        .foregroundColor(event.isPinnedToNotch ? .white : .white.opacity(0.60))
                         .clipShape(Circle())
                         .symbolEffect(.bounce, value: event.isPinnedToNotch)
                 }
@@ -737,10 +853,10 @@ private struct CountdownEventCard: View {
 
                 Button(action: onDelete) {
                     Image(systemName: "trash")
-                        .font(.system(size: 10))
+                        .font(.system(size: 9.5))
                         .frame(width: 22, height: 22)
-                        .background(Color.red.opacity(0.14))
-                        .foregroundColor(.red.opacity(0.8))
+                        .background(Color.white.opacity(0.08))
+                        .foregroundColor(.white.opacity(0.60))
                         .clipShape(Circle())
                 }
                 .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
@@ -750,10 +866,9 @@ private struct CountdownEventCard: View {
         .padding(.vertical, 8)
         .liquidGlassSurface(
             cornerRadius: 12,
-            tint: event.color.color,
-            tintOpacity: event.isPinnedToNotch ? 0.10 : 0.05,
-            accentBorder: event.isPinnedToNotch ? event.color.color : nil
+            tint: .white,
+            tintOpacity: event.isPinnedToNotch ? 0.065 : 0.04
         )
-        .cursorSpecularGlow(cornerRadius: 12, color: event.color.color)
+        .cursorSpecularGlow(cornerRadius: 12, color: .white)
     }
 }

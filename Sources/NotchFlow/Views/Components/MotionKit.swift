@@ -55,54 +55,38 @@ struct LivingAmbientBackdrop: View {
                 let w = max(1, geo.size.width)
                 let h = max(1, geo.size.height)
 
-                let x1 = w * (0.28 + 0.14 * sin(t * 0.32))
-                let y1 = h * (0.24 + 0.12 * cos(t * 0.27))
+                let x1 = w * (0.30 + 0.08 * sin(t * 0.24))
+                let y1 = h * (0.42 + 0.08 * cos(t * 0.20))
 
-                let x2 = w * (0.74 + 0.12 * cos(t * 0.25 + 1.4))
-                let y2 = h * (0.68 + 0.14 * sin(t * 0.29 + 0.8))
-
-                let x3 = w * (0.50 + 0.10 * sin(t * 0.19 + 2.6))
-                let y3 = h * (0.14 + 0.06 * cos(t * 0.23))
+                let x2 = w * (0.72 + 0.08 * cos(t * 0.19 + 1.4))
+                let y2 = h * (0.64 + 0.08 * sin(t * 0.22 + 0.8))
 
                 ZStack {
                     Circle()
                         .fill(
                             RadialGradient(
-                                colors: [primaryColor.opacity(0.32), primaryColor.opacity(0.08), .clear],
-                                center: .center,
-                                startRadius: 6,
-                                endRadius: 190
-                            )
-                        )
-                        .frame(width: 380, height: 380)
-                        .position(x: x1, y: y1)
-
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [secondaryColor.opacity(0.24), secondaryColor.opacity(0.05), .clear],
+                                colors: [primaryColor.opacity(0.20), primaryColor.opacity(0.05), .clear],
                                 center: .center,
                                 startRadius: 6,
                                 endRadius: 170
                             )
                         )
                         .frame(width: 340, height: 340)
-                        .position(x: x2, y: y2)
+                        .position(x: x1, y: y1)
 
                     Circle()
                         .fill(
                             RadialGradient(
-                                colors: [Color.white.opacity(0.09), .clear],
+                                colors: [secondaryColor.opacity(0.15), secondaryColor.opacity(0.03), .clear],
                                 center: .center,
-                                startRadius: 4,
-                                endRadius: 130
+                                startRadius: 6,
+                                endRadius: 150
                             )
                         )
-                        .frame(width: 260, height: 260)
-                        .position(x: x3, y: y3)
+                        .frame(width: 300, height: 300)
+                        .position(x: x2, y: y2)
                 }
-                .blur(radius: 34)
-                .drawingGroup()
+                .blur(radius: 32)
             }
         }
         .allowsHitTesting(false)
@@ -266,6 +250,7 @@ struct TactileSpringButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .contentShape(Rectangle())
             .scaleEffect(configuration.isPressed ? (reduceMotion ? 0.99 : scale) : 1.0)
             .brightness(configuration.isPressed ? 0.05 : 0.0)
             .animation(reduceMotion ? .easeOut(duration: 0.1) : NotchSpring.tactile, value: configuration.isPressed)
@@ -381,58 +366,46 @@ extension View {
     }
 }
 
-// MARK: - Animated Liquid Glass Specular Rim for NotchShape
+// MARK: - Steady Liquid Glass Specular Rim for NotchShape
 
 struct NotchRimShimmer: View {
     let shape: NotchShape
     let accentColor: Color
-    let isActive: Bool
+    let isHighlighted: Bool
     let isExpanded: Bool
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
-        ZStack {
-            // Static top-bright glass refraction border (crisp even when Reduce Motion is on)
-            shape
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(isExpanded ? 0.26 : 0.10),
-                            accentColor.opacity(isExpanded ? 0.22 : 0.06),
-                            Color.white.opacity(isExpanded ? 0.10 : 0.04)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 1.0
-                )
-
-            // Subtle rotating specular shimmer when active
-            if isActive && !reduceMotion {
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-                    let t = context.date.timeIntervalSinceReferenceDate
-                    let angle = Angle.degrees((t * 34.0).truncatingRemainder(dividingBy: 360.0))
-
-                    shape
-                        .strokeBorder(
-                            AngularGradient(
-                                gradient: Gradient(colors: [
-                                    .clear,
-                                    accentColor.opacity(0.55),
-                                    Color.white.opacity(0.32),
-                                    .clear,
-                                    .clear
-                                ]),
-                                center: .center,
-                                angle: angle
-                            ),
-                            lineWidth: 1.2
+        shape
+            .strokeBorder(
+                LinearGradient(
+                    stops: [
+                        // Invisible at the very top edge so it melts seamlessly into the physical bezel
+                        .init(color: Color.clear, location: 0.0),
+                        .init(
+                            color: isHighlighted
+                                ? accentColor.opacity(0.45)
+                                : Color.white.opacity(isExpanded ? 0.16 : 0.08),
+                            location: 0.16
+                        ),
+                        .init(
+                            color: isHighlighted
+                                ? accentColor.opacity(0.28)
+                                : Color.white.opacity(isExpanded ? 0.11 : 0.05),
+                            location: 0.60
+                        ),
+                        .init(
+                            color: isHighlighted
+                                ? accentColor.opacity(0.32)
+                                : Color.white.opacity(isExpanded ? 0.08 : 0.04),
+                            location: 1.0
                         )
-                }
-            }
-        }
-        .allowsHitTesting(false)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                lineWidth: 1.0
+            )
+            .allowsHitTesting(false)
     }
 }
 

@@ -16,11 +16,10 @@ struct NotchContainerView: View {
         }
         if let hud = state.hudService.activeHUD {
             switch hud {
-            case .volume(_, let muted): return muted ? .red : .green
-            case .brightness: return .yellow
-            case .batteryPluggedIn: return .green
+            case .volume, .brightness: return .white
+            case .batteryPluggedIn: return Color(red: 0.25, green: 0.82, blue: 0.48)
             case .batteryUnplugged: return .white
-            case .batteryLow: return .red
+            case .batteryLow: return Color(red: 0.96, green: 0.32, blue: 0.32)
             case .timerCompleted(_, _, let color): return color
             }
         }
@@ -48,14 +47,6 @@ struct NotchContainerView: View {
         }
     }
 
-    private var shouldAnimateRim: Bool {
-        state.isDragTargeted ||
-        state.hasActiveHUD ||
-        state.ledService.isEnabled ||
-        (state.isExpanded && state.musicService.track.isPlaying) ||
-        state.shouldShowExternalAudioBar
-    }
-
     var body: some View {
         let size = state.isExpanded ? state.expandedSize : state.compactSize
         let topCorner: CGFloat = state.isExpanded ? 18 : 10
@@ -81,7 +72,7 @@ struct NotchContainerView: View {
                             ]
                             : [
                                 .init(color: Color.black, location: 0.0),
-                                .init(color: Color.black.opacity(0.96), location: 1.0)
+                                .init(color: Color.black.opacity(0.97), location: 1.0)
                             ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -93,23 +84,23 @@ struct NotchContainerView: View {
                             secondaryColor: secondaryAmbientAccent,
                             isActive: state.isExpanded
                         )
-                        .opacity(0.85)
-                    } else if state.hasActiveHUD || state.isDragTargeted || state.shouldShowExternalAudioBar {
+                        .opacity(0.75)
+                    } else if state.isDragTargeted || state.shouldShowExternalAudioBar {
                         RadialGradient(
-                            colors: [dynamicAccent.opacity(0.18), .clear],
+                            colors: [dynamicAccent.opacity(0.10), .clear],
                             center: .bottom,
                             startRadius: 4,
-                            endRadius: 150
+                            endRadius: 140
                         )
                     }
 
                     // Brief elastic bloom aura when audio starts playing
                     if startRippleOpacity > 0.01 {
                         RadialGradient(
-                            colors: [startRippleColor.opacity(0.36 * startRippleOpacity), .clear],
+                            colors: [startRippleColor.opacity(0.28 * startRippleOpacity), .clear],
                             center: .center,
                             startRadius: 4,
-                            endRadius: 210
+                            endRadius: 190
                         )
                         .allowsHitTesting(false)
                     }
@@ -119,25 +110,15 @@ struct NotchContainerView: View {
                     NotchRimShimmer(
                         shape: shape,
                         accentColor: dynamicAccent,
-                        isActive: shouldAnimateRim,
+                        isHighlighted: state.isDragTargeted,
                         isExpanded: state.isExpanded
                     )
                 )
                 .shadow(
-                    color: Color.black.opacity(state.isExpanded ? 0.62 : 0.30),
-                    radius: state.isExpanded ? 26 : 7,
+                    color: Color.black.opacity(state.isExpanded ? 0.58 : 0.28),
+                    radius: state.isExpanded ? 22 : 6,
                     x: 0,
-                    y: state.isExpanded ? 12 : 2
-                )
-                .shadow(
-                    color: dynamicAccent.opacity(
-                        startRippleOpacity > 0.05
-                            ? 0.38
-                            : (state.hasActiveHUD || state.isDragTargeted ? 0.24 : (state.isExpanded ? 0.10 : 0.0))
-                    ),
-                    radius: 16,
-                    x: 0,
-                    y: 4
+                    y: state.isExpanded ? 10 : 2
                 )
 
                 if state.isExpanded {

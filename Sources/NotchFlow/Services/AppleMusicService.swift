@@ -258,13 +258,7 @@ final class AppleMusicService: ObservableObject {
     }
 
     private func runAppleScript(_ source: String) -> String? {
-        var errorDict: NSDictionary?
-        guard let appleScript = NSAppleScript(source: source) else { return nil }
-        let descriptor = appleScript.executeAndReturnError(&errorDict)
-        if errorDict != nil {
-            return nil
-        }
-        return descriptor.stringValue
+        AppleScriptRunner.shared.run(source)
     }
 
     private static func parseLocalizedDouble(_ raw: String) -> Double? {

@@ -95,10 +95,9 @@ enum AudioPlaybackTransition: Equatable {
     case stopped
 }
 
-// MARK: - Dynamic MediaRemote C Bridge (Zero Private Headers)
+// MARK: - Minimal MediaRemote Send-Command C Bridge (Pure C ABI)
 
-private typealias MRSendCommandFn = @convention(c) (UInt32, CFDictionary?) -> Bool
-private typealias MRGetNowPlayingInfoFn = @convention(c) (DispatchQueue, @convention(block) (CFDictionary?) -> Void) -> Void
+private typealias MRSendCommandFn = @convention(c) (UInt32, UnsafeRawPointer?) -> UInt8
 
 final class UniversalMediaService: ObservableObject {
     @Published private(set) var externalMedia: ExternalMediaInfo = .empty
@@ -114,7 +113,6 @@ final class UniversalMediaService: ObservableObject {
 
     private var mediaRemoteHandle: UnsafeMutableRawPointer?
     private var mrSendCommand: MRSendCommandFn?
-    private var mrGetNowPlayingInfo: MRGetNowPlayingInfoFn?
 
     private var spotifyObserver: NSObjectProtocol?
     private var cachedSpotifyArtURL: String = ""
@@ -122,6 +120,8 @@ final class UniversalMediaService: ObservableObject {
 
     private var hasInitializedPlaybackState = false
     private var lastUnifiedPlaying = false
+    private var lastApplePlaying = false
+    private var appleMusicPausedGraceUntil: Date = .distantPast
     private var silentTickCount = 0
 
     init(appleMusic: AppleMusicService) {
@@ -131,8 +131,18 @@ final class UniversalMediaService: ObservableObject {
 
         appleMusic.$track
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.reconcileUnifiedPlaybackState()
+            .sink { [weak self] track in
+                guard let self = self else { return }
+                let isNowPlaying = track.isPlaying
+                if self.lastApplePlaying && !isNowPlaying {
+                    // CoreAudio HAL keeps audio output "running" for ~2-3s after Apple Music pauses.
+                    // Ignore lingering hardware audio briefly so pausing Apple Music settles cleanly.
+                    self.appleMusicPausedGraceUntil = Date().addingTimeInterval(3.0)
+                } else if isNowPlaying {
+                    self.appleMusicPausedGraceUntil = .distantPast
+                }
+                self.lastApplePlaying = isNowPlaying
+                self.reconcileUnifiedPlaybackState()
             }
             .store(in: &cancellables)
 
@@ -224,6 +234,9 @@ final class UniversalMediaService: ObservableObject {
 
     private func pollExternalAudio() {
         let appleIsPlaying = appleMusic?.track.isPlaying ?? false
+        let inApplePauseGrace = Date() < appleMusicPausedGraceUntil
+        let wasTrackingSpotify = (externalMedia.source == .spotify)
+        let frontAppName = NSWorkspace.shared.frontmostApplication?.localizedName ?? "System Audio"
 
         workQueue.async { [weak self] in
             guard let self = self else { return }
@@ -242,7 +255,7 @@ final class UniversalMediaService: ObservableObject {
             }
 
             // 1. Check Spotify (only if Spotify is already running)
-            if let spotifyInfo = self.pollSpotifyIfRunning() {
+            if let spotifyInfo = self.pollSpotifyIfRunning(wasTrackingSpotify: wasTrackingSpotify) {
                 DispatchQueue.main.async {
                     self.isHardwareAudioRunning = hardwareRunning
                     self.externalMedia = spotifyInfo
@@ -251,30 +264,17 @@ final class UniversalMediaService: ObservableObject {
                 return
             }
 
-            // 2. Check MediaRemote (works on macOS 14/15 for browsers, VLC, Podcasts, etc.)
-            if hardwareRunning {
-                self.queryMediaRemoteInfo { [weak self] mrInfo in
-                    guard let self = self else { return }
-                    if let mrInfo = mrInfo, !mrInfo.title.isEmpty {
-                        DispatchQueue.main.async {
-                            self.isHardwareAudioRunning = true
-                            self.externalMedia = mrInfo
-                            self.reconcileUnifiedPlaybackState()
-                        }
-                        return
-                    }
-
-                    // 3. Fallback: inspect already-running browser tabs (YouTube, SoundCloud, Bilibili, etc.)
-                    // or report the active audio app cleanly
-                    let detected = self.detectBrowserOrSystemAudio()
-                    DispatchQueue.main.async {
-                        self.isHardwareAudioRunning = true
-                        self.externalMedia = detected
-                        self.reconcileUnifiedPlaybackState()
-                    }
+            // 2. If another app is outputting audio (and we're not just inside Apple Music's
+            //    brief 3s CoreAudio wind-down window), inspect running browser tabs or active app.
+            if hardwareRunning && !inApplePauseGrace {
+                let detected = self.detectBrowserOrSystemAudio(frontAppName: frontAppName)
+                DispatchQueue.main.async {
+                    self.isHardwareAudioRunning = true
+                    self.externalMedia = detected
+                    self.reconcileUnifiedPlaybackState()
                 }
             } else {
-                // Hardware audio stopped — keep paused metadata briefly or mark paused
+                // Hardware audio stopped (or Apple Music just paused) — mark paused / clear cleanly
                 DispatchQueue.main.async {
                     self.isHardwareAudioRunning = false
                     if self.externalMedia.isPlaying {
@@ -295,7 +295,8 @@ final class UniversalMediaService: ObservableObject {
 
     private func reconcileUnifiedPlaybackState() {
         let applePlaying = appleMusic?.track.isPlaying ?? false
-        let extPlaying = externalMedia.isPlaying || (isHardwareAudioRunning && !applePlaying)
+        let inApplePauseGrace = Date() < appleMusicPausedGraceUntil
+        let extPlaying = externalMedia.isPlaying || (isHardwareAudioRunning && !applePlaying && !inApplePauseGrace)
         let nowPlaying = applePlaying || extPlaying
 
         if nowPlaying {
@@ -370,7 +371,7 @@ final class UniversalMediaService: ObservableObject {
         }
     }
 
-    private func pollSpotifyIfRunning() -> ExternalMediaInfo? {
+    private func pollSpotifyIfRunning(wasTrackingSpotify: Bool) -> ExternalMediaInfo? {
         guard !NSRunningApplication.runningApplications(withBundleIdentifier: "com.spotify.client").isEmpty else {
             return nil
         }
@@ -408,7 +409,7 @@ final class UniversalMediaService: ObservableObject {
         let artURL = parts[5].trimmingCharacters(in: .whitespacesAndNewlines)
 
         // Only surface Spotify if it's actively playing or if we were already tracking Spotify
-        guard isPlaying || externalMedia.source == .spotify else { return nil }
+        guard isPlaying || wasTrackingSpotify else { return nil }
 
         if artURL != cachedSpotifyArtURL, let url = URL(string: artURL) {
             cachedSpotifyArtURL = artURL
@@ -445,7 +446,7 @@ final class UniversalMediaService: ObservableObject {
         }
     }
 
-    // MARK: - MediaRemote Private Bridge
+    // MARK: - MediaRemote Send-Command Bridge (Pure C ABI, No NowPlaying Block Callback)
 
     private func loadMediaRemoteSymbols() {
         guard let handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_LAZY) else {
@@ -455,65 +456,16 @@ final class UniversalMediaService: ObservableObject {
         if let sym = dlsym(handle, "MRMediaRemoteSendCommand") {
             mrSendCommand = unsafeBitCast(sym, to: MRSendCommandFn.self)
         }
-        if let sym = dlsym(handle, "MRMediaRemoteGetNowPlayingInfo") {
-            mrGetNowPlayingInfo = unsafeBitCast(sym, to: MRGetNowPlayingInfoFn.self)
-        }
     }
 
     private func sendMediaRemoteCommand(_ command: UInt32) -> Bool {
         guard let fn = mrSendCommand else { return false }
-        return fn(command, nil)
-    }
-
-    private func queryMediaRemoteInfo(completion: @escaping (ExternalMediaInfo?) -> Void) {
-        guard let getInfo = mrGetNowPlayingInfo else {
-            completion(nil)
-            return
-        }
-
-        getInfo(workQueue) { dict in
-            guard let raw = dict as? [String: Any], !raw.isEmpty else {
-                completion(nil)
-                return
-            }
-
-            let title = (raw["kMRMediaRemoteNowPlayingInfoTitle"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !title.isEmpty else {
-                completion(nil)
-                return
-            }
-
-            let artist = (raw["kMRMediaRemoteNowPlayingInfoArtist"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let album = (raw["kMRMediaRemoteNowPlayingInfoAlbum"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let duration = raw["kMRMediaRemoteNowPlayingInfoDuration"] as? Double ?? 0
-            let elapsed = raw["kMRMediaRemoteNowPlayingInfoElapsedTime"] as? Double ?? 0
-            let rate = raw["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? Double ?? 1.0
-            var artImage: NSImage? = nil
-            if let artData = raw["kMRMediaRemoteNowPlayingInfoArtworkData"] as? Data {
-                artImage = NSImage(data: artData)
-            }
-
-            let isYT = title.localizedCaseInsensitiveContains("youtube") || album.localizedCaseInsensitiveContains("youtube")
-            let source: MediaSourceKind = isYT ? .youtube(browser: "Web") : .systemAudio(appName: "Now Playing")
-
-            completion(
-                ExternalMediaInfo(
-                    source: source,
-                    title: title,
-                    subtitle: artist.isEmpty ? (album.isEmpty ? "Playing Audio" : album) : artist,
-                    isPlaying: rate > 0.01,
-                    duration: duration,
-                    position: elapsed,
-                    artwork: artImage,
-                    canSeek: false
-                )
-            )
-        }
+        return fn(command, nil) != 0
     }
 
     // MARK: - Browser Media Tab & Active Audio App Detection
 
-    private func detectBrowserOrSystemAudio() -> ExternalMediaInfo {
+    private func detectBrowserOrSystemAudio(frontAppName: String) -> ExternalMediaInfo {
         let browsers: [(bundleID: String, appName: String, isSafari: Bool)] = [
             ("com.google.Chrome", "Google Chrome", false),
             ("company.thebrowser.Browser", "Arc", false),
@@ -522,7 +474,7 @@ final class UniversalMediaService: ObservableObject {
             ("com.microsoft.edgemac", "Microsoft Edge", false)
         ]
 
-        let mediaHints = ["youtube", "soundcloud", "bilibili", "spotify", "netflix", "twitch", "music", "podcast", "vimeo", "disney", "vimeo", "radio"]
+        let mediaHints = ["youtube", "soundcloud", "bilibili", "spotify", "netflix", "twitch", "music", "podcast", "vimeo", "disney", "radio"]
 
         var fallbackBrowserInfo: ExternalMediaInfo?
 
@@ -586,11 +538,10 @@ final class UniversalMediaService: ObservableObject {
             return browserInfo
         }
 
-        let frontApp = NSWorkspace.shared.frontmostApplication?.localizedName ?? "System Audio"
         return ExternalMediaInfo(
-            source: .systemAudio(appName: frontApp),
+            source: .systemAudio(appName: frontAppName),
             title: "Playing Audio",
-            subtitle: frontApp,
+            subtitle: frontAppName,
             isPlaying: true,
             duration: 0,
             position: 0,
@@ -600,8 +551,6 @@ final class UniversalMediaService: ObservableObject {
     }
 
     private func toggleBrowserMediaFallback() {
-        // Fallback space-key / play toggle isn't needed if MediaRemote works;
-        // try direct Chrome/Safari HTML5 video/audio pause toggle if allowed
         workQueue.async { [weak self] in
             guard let self = self else { return }
             let js = "var m=document.querySelector('video,audio'); if(m){ m.paused ? m.play() : m.pause(); }"
@@ -638,10 +587,6 @@ final class UniversalMediaService: ObservableObject {
     }
 
     private func runAppleScript(_ source: String) -> String? {
-        var errorDict: NSDictionary?
-        guard let script = NSAppleScript(source: source) else { return nil }
-        let res = script.executeAndReturnError(&errorDict)
-        if errorDict != nil { return nil }
-        return res.stringValue
+        AppleScriptRunner.shared.run(source)
     }
 }

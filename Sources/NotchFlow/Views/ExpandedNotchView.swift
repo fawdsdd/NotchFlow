@@ -3,6 +3,7 @@ import SwiftUI
 struct ExpandedNotchView: View {
     @ObservedObject var state: NotchState
     @Namespace private var tabNS
+    @State private var hoveredTab: NotchTab? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -51,9 +52,9 @@ struct ExpandedNotchView: View {
                     .frame(width: max(state.notchWidth, 160), height: state.notchHeight)
 
                 // Right of notch: Live Lyrics Pill mode toggle, LED quick toggle, Pin toggle, Collapse
-                HStack(spacing: 9) {
+                HStack(spacing: 4) {
                     Button(action: { state.cycleLiveLyricsStyle() }) {
-                        HStack(spacing: 3) {
+                        HStack(spacing: 2.5) {
                             Image(systemName: state.liveLyricsStyle == .off ? "quote.bubble" : "quote.bubble.fill")
                                 .font(.system(size: 11, weight: .semibold))
                             if state.liveLyricsStyle == .twoLineKaraoke {
@@ -61,46 +62,56 @@ struct ExpandedNotchView: View {
                                     .font(.system(size: 8.5, weight: .bold, design: .rounded))
                             }
                         }
-                        .foregroundColor(state.liveLyricsStyle == .off ? .white.opacity(0.45) : .pink)
+                        .padding(.horizontal, 5)
+                        .frame(minWidth: 24, minHeight: 24)
+                        .foregroundColor(state.liveLyricsStyle == .off ? .white.opacity(0.48) : .pink)
+                        .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
                     .help("Always-on Live Lyrics: \(state.liveLyricsStyle.rawValue)")
 
                     Button(action: { state.ledService.isEnabled.toggle() }) {
                         Image(systemName: "sparkles.rectangle.stack.fill")
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(state.ledService.isEnabled ? state.ledService.theme.color : .white.opacity(0.45))
+                            .frame(width: 24, height: 24)
+                            .foregroundColor(state.ledService.isEnabled ? state.ledService.theme.color : .white.opacity(0.48))
+                            .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
                     .help(state.ledService.isEnabled ? "Turn off LED Banner" : "Show Scrolling LED Banner")
 
                     Button(action: { state.isPinnedOpen.toggle() }) {
                         Image(systemName: state.isPinnedOpen ? "pin.fill" : "pin")
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(state.isPinnedOpen ? .orange : .white.opacity(0.5))
+                            .frame(width: 24, height: 24)
+                            .foregroundColor(state.isPinnedOpen ? .white : .white.opacity(0.48))
+                            .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
                     .help(state.isPinnedOpen ? "Unpin Dynamic Island" : "Pin Dynamic Island open")
 
                     Button(action: { state.collapse(force: true) }) {
                         Image(systemName: "chevron.up")
                             .font(.system(size: 11, weight: .bold))
+                            .frame(width: 24, height: 24)
                             .foregroundColor(.white.opacity(0.55))
+                            .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
                     .help("Collapse Dynamic Island")
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, 18)
+                .padding(.trailing, 14)
             }
             .frame(height: max(state.notchHeight, 30))
 
-            // Liquid Glass segmented tab bar with sliding specular capsule
+            // Apple Liquid Glass refractive tab bar with sliding water-drop lens
             HStack(spacing: 3) {
                 ForEach(NotchTab.allCases) { tab in
                     let isSelected = (state.activeTab == tab)
+                    let isHovered = (hoveredTab == tab && !isSelected)
                     Button(action: {
-                        withAnimation(NotchSpring.snappy) {
+                        withAnimation(NotchSpring.fluid) {
                             state.activeTab = tab
                         }
                         if tab == .system {
@@ -113,82 +124,128 @@ struct ExpandedNotchView: View {
                             state.currencyService.refreshRatesIfStale()
                         }
                     }) {
-                        HStack(spacing: 4.5) {
+                        HStack(spacing: 5) {
                             Image(systemName: tab.icon)
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundColor(isSelected ? tab.accentColor : .white.opacity(0.60))
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundColor(
+                                    isSelected
+                                        ? .white
+                                        : (isHovered ? .white.opacity(0.86) : .white.opacity(0.58))
+                                )
                             Text(tab.rawValue)
                                 .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium, design: .rounded))
 
                             if tab == .shelf && !state.fileShelfService.items.isEmpty {
                                 Text("\(state.fileShelfService.items.count)")
                                     .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                                    .padding(.horizontal, 4)
+                                    .padding(.horizontal, 4.5)
                                     .padding(.vertical, 0.5)
-                                    .background(Color.cyan.opacity(0.28))
-                                    .foregroundColor(.cyan)
+                                    .background(Color.white.opacity(0.18))
+                                    .foregroundColor(.white)
                                     .clipShape(Capsule())
                             } else if tab == .focus && !state.timerService.runningTimers.isEmpty {
                                 Circle()
-                                    .fill(Color.orange)
+                                    .fill(Color.white.opacity(0.9))
                                     .frame(width: 5, height: 5)
-                                    .shadow(color: .orange.opacity(0.8), radius: 3)
                             }
                         }
-                        .padding(.horizontal, 9.5)
-                        .padding(.vertical, 5.5)
-                        .foregroundColor(isSelected ? .white : .white.opacity(0.68))
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6.5)
+                        .foregroundColor(
+                            isSelected
+                                ? .white
+                                : (isHovered ? .white.opacity(0.90) : .white.opacity(0.66))
+                        )
                         .background {
                             if isSelected {
+                                // Sculpted Apple Liquid Glass lens capsule
+                                ZStack {
+                                    Capsule()
+                                        .fill(.ultraThinMaterial)
+                                    Capsule()
+                                        .fill(
+                                            LinearGradient(
+                                                stops: [
+                                                    .init(color: Color.white.opacity(0.32), location: 0.0),
+                                                    .init(color: Color.white.opacity(0.14), location: 0.45),
+                                                    .init(color: Color.white.opacity(0.08), location: 0.80),
+                                                    .init(color: Color.white.opacity(0.18), location: 1.0)
+                                                ],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                        )
+                                    // Crisp overhead liquid refraction rim + subtle bottom bounce
+                                    Capsule()
+                                        .strokeBorder(
+                                            LinearGradient(
+                                                stops: [
+                                                    .init(color: Color.white.opacity(0.62), location: 0.0),
+                                                    .init(color: Color.white.opacity(0.16), location: 0.48),
+                                                    .init(color: Color.white.opacity(0.28), location: 1.0)
+                                                ],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            ),
+                                            lineWidth: 0.95
+                                        )
+                                }
+                                .shadow(color: Color.black.opacity(0.28), radius: 6, x: 0, y: 2)
+                                .shadow(color: Color.white.opacity(0.10), radius: 3, x: 0, y: -0.5)
+                                .matchedGeometryEffect(id: "activeTabPill", in: tabNS)
+                            } else if isHovered {
                                 Capsule()
-                                    .fill(.ultraThinMaterial)
+                                    .fill(Color.white.opacity(0.09))
                                     .overlay(
                                         Capsule()
-                                            .fill(
-                                                LinearGradient(
-                                                    colors: [Color.white.opacity(0.18), tab.accentColor.opacity(0.14)],
-                                                    startPoint: .top,
-                                                    endPoint: .bottom
-                                                )
-                                            )
+                                            .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.65)
                                     )
-                                    .overlay(
-                                        Capsule()
-                                            .strokeBorder(
-                                                LinearGradient(
-                                                    colors: [Color.white.opacity(0.36), tab.accentColor.opacity(0.45), Color.white.opacity(0.08)],
-                                                    startPoint: .top,
-                                                    endPoint: .bottom
-                                                ),
-                                                lineWidth: 0.9
-                                            )
-                                    )
-                                    .shadow(color: tab.accentColor.opacity(0.24), radius: 7, y: 1)
-                                    .matchedGeometryEffect(id: "activeTabPill", in: tabNS)
                             }
                         }
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
+                    .onHover { hovering in
+                        withAnimation(.easeOut(duration: 0.14)) {
+                            hoveredTab = hovering ? tab : (hoveredTab == tab ? nil : hoveredTab)
+                        }
+                    }
                 }
             }
             .padding(3.5)
             .background(
                 ZStack {
-                    Capsule().fill(Color.black.opacity(0.34))
+                    Capsule().fill(Color.black.opacity(0.26))
                     Capsule().fill(.ultraThinMaterial)
+                    Capsule().fill(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.09),
+                                Color.white.opacity(0.02),
+                                Color.white.opacity(0.05)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
                 }
             )
             .overlay(
                 Capsule()
                     .strokeBorder(
                         LinearGradient(
-                            colors: [Color.white.opacity(0.22), Color.white.opacity(0.06)],
+                            stops: [
+                                .init(color: Color.white.opacity(0.30), location: 0.0),
+                                .init(color: Color.white.opacity(0.08), location: 0.5),
+                                .init(color: Color.white.opacity(0.16), location: 1.0)
+                            ],
                             startPoint: .top,
                             endPoint: .bottom
                         ),
-                        lineWidth: 0.85
+                        lineWidth: 0.9
                     )
             )
+            .shadow(color: Color.black.opacity(0.30), radius: 10, x: 0, y: 3)
             .padding(.top, 4)
             .padding(.bottom, 8)
 

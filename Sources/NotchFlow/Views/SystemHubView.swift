@@ -22,8 +22,9 @@ struct SystemHubView: View {
             HStack {
                 HStack(spacing: 2) {
                     ForEach(SystemSubMode.allCases) { mode in
+                        let isSelected = (subMode == mode)
                         Button(action: {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            withAnimation(NotchSpring.snappy) {
                                 subMode = mode
                             }
                             if mode == .stats {
@@ -36,44 +37,75 @@ struct SystemHubView: View {
                             HStack(spacing: 5) {
                                 Image(systemName: mode == .displays ? "display" : "gauge.with.dots.needle.67percent")
                                     .font(.system(size: 10, weight: .semibold))
+                                    .foregroundColor(isSelected ? .white : .white.opacity(0.55))
                                 Text(mode.rawValue)
-                                    .font(.system(size: 10.5, weight: subMode == mode ? .semibold : .medium))
+                                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium, design: .rounded))
                             }
                             .padding(.horizontal, 11)
                             .padding(.vertical, 4.5)
-                            .foregroundColor(subMode == mode ? .white : .white.opacity(0.58))
+                            .foregroundColor(isSelected ? .white : .white.opacity(0.58))
                             .background {
-                                if subMode == mode {
+                                if isSelected {
                                     Capsule()
-                                        .fill(Color.orange.opacity(0.28))
-                                        .overlay(Capsule().strokeBorder(Color.orange.opacity(0.55), lineWidth: 0.8))
+                                        .fill(Color.white.opacity(0.15))
+                                        .overlay(
+                                            Capsule()
+                                                .strokeBorder(
+                                                    LinearGradient(
+                                                        colors: [Color.white.opacity(0.32), Color.white.opacity(0.08)],
+                                                        startPoint: .top,
+                                                        endPoint: .bottom
+                                                    ),
+                                                    lineWidth: 0.85
+                                                )
+                                        )
                                         .matchedGeometryEffect(id: "sysSubPill", in: modeNS)
                                 }
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
                     }
                 }
-                .padding(2)
-                .background(Color.white.opacity(0.06))
-                .clipShape(Capsule())
+                .padding(2.5)
+                .background(
+                    ZStack {
+                        Capsule().fill(Color.black.opacity(0.32))
+                        Capsule().fill(.ultraThinMaterial)
+                    }
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.18), Color.white.opacity(0.05)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 0.8
+                        )
+                )
 
                 Spacer()
 
                 Button(action: { hud.isHardwareHUDEnabled.toggle() }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: hud.isHardwareHUDEnabled ? "sparkles" : "eye.slash")
-                            .font(.system(size: 9.5, weight: .semibold))
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(hud.isHardwareHUDEnabled ? Color.white.opacity(0.92) : Color.white.opacity(0.35))
+                            .frame(width: 5.5, height: 5.5)
                         Text(hud.isHardwareHUDEnabled ? "Key HUD On" : "Key HUD Off")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
                     }
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(hud.isHardwareHUDEnabled ? Color.green.opacity(0.18) : Color.white.opacity(0.07))
-                    .foregroundColor(hud.isHardwareHUDEnabled ? .green : .white.opacity(0.55))
+                    .padding(.horizontal, 9.5)
+                    .padding(.vertical, 4.5)
+                    .background(hud.isHardwareHUDEnabled ? Color.white.opacity(0.14) : Color.white.opacity(0.06))
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(Color.white.opacity(hud.isHardwareHUDEnabled ? 0.24 : 0.09), lineWidth: 0.75)
+                    )
+                    .foregroundColor(hud.isHardwareHUDEnabled ? .white.opacity(0.92) : .white.opacity(0.55))
                     .clipShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
                 .help("Show animated Dynamic Island HUD when pressing physical Volume or Brightness keys")
             }
             .padding(.horizontal, 16)

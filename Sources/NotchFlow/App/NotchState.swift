@@ -47,18 +47,18 @@ enum NotchTab: String, CaseIterable, Identifiable {
 }
 
 enum HoverSensitivity: String, CaseIterable, Identifiable {
-    case calm = "Low (0.55s Dwell)"
-    case balanced = "Medium (0.42s Dwell)"
-    case fast = "Fast (0.22s Dwell)"
+    case calm = "Low (0.42s Dwell)"
+    case balanced = "Medium (0.26s Dwell)"
+    case fast = "Fast (0.14s Dwell)"
     case clickOnly = "Click Only (No Hover)"
 
     var id: String { rawValue }
 
     var dwellSeconds: TimeInterval? {
         switch self {
-        case .calm: return 0.55
-        case .balanced: return 0.42
-        case .fast: return 0.22
+        case .calm: return 0.42
+        case .balanced: return 0.26
+        case .fast: return 0.14
         case .clickOnly: return nil
         }
     }
@@ -225,8 +225,8 @@ final class NotchState: ObservableObject {
 
     var compactSize: CGSize {
         if let hud = hudService.activeHUD {
-            let hudHeight: CGFloat = hud.isSliderHUD ? 36 : 40
-            return CGSize(width: max(notchWidth + 190, 380), height: notchHeight + hudHeight)
+            let hudHeight: CGFloat = hud.isSliderHUD ? 26 : 38
+            return CGSize(width: max(notchWidth + 170, 360), height: notchHeight + hudHeight)
         }
 
         if ledService.isEnabled {

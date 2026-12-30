@@ -7,10 +7,14 @@ final class NotchPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
+final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 final class NotchWindowController: NSObject {
     let state: NotchState
     private var panel: NotchPanel!
-    private var hostingView: NSHostingView<NotchContainerView>!
+    private var hostingView: FirstMouseHostingView<NotchContainerView>!
     private var cancellables = Set<AnyCancellable>()
 
     private var globalMouseMonitor: Any?
@@ -67,6 +71,7 @@ final class NotchWindowController: NSObject {
             defer: false
         )
         panel.isFloatingPanel = true
+        panel.becomesKeyOnlyIfNeeded = true
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 3)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         panel.isOpaque = false
@@ -78,7 +83,7 @@ final class NotchWindowController: NSObject {
         panel.registerForDraggedTypes([.fileURL, .URL, .string, .png, .tiff])
 
         let rootView = NotchContainerView(state: state)
-        let hosting = NSHostingView(rootView: rootView)
+        let hosting = FirstMouseHostingView(rootView: rootView)
         hosting.frame = initialRect
         hosting.autoresizingMask = [.width, .height]
         panel.contentView = hosting
@@ -299,10 +304,11 @@ final class NotchWindowController: NSObject {
                     state.isDragTargeted = true
                     state.expand(tab: .shelf)
                 } else if let dwell = state.hoverSensitivity.dwellSeconds, Date() >= hoverCooldownUntil {
-                    // If cursor is actively zipping across the notch (> 14pt travel), restart the dwell timer
+                    // Only restart dwell if the pointer is actively sweeping across (> 48pt travel),
+                    // not for natural small trackpad drift while aiming at the notch.
                     if let anchor = hoverAnchorPoint {
                         let dist = hypot(mouseLocation.x - anchor.x, mouseLocation.y - anchor.y)
-                        if dist > 14 {
+                        if dist > 48 {
                             hoverExpandWorkItem?.cancel()
                             hoverExpandWorkItem = nil
                             hoverAnchorPoint = mouseLocation
@@ -322,11 +328,11 @@ final class NotchWindowController: NSObject {
 
     private func notchTriggerRect(on screen: NSScreen, isDragging: Bool) -> NSRect {
         let triggerWidth = isDragging
-            ? max(state.notchWidth + 150, 350)
-            : max(state.notchWidth - 12, 168)
+            ? max(state.notchWidth + 160, 360)
+            : max(state.notchWidth + 76, 280)
         let triggerHeight = isDragging
-            ? max(state.notchHeight + 44, 76)
-            : max(state.notchHeight - 4, 24)
+            ? max(state.notchHeight + 48, 80)
+            : max(state.notchHeight + 10, 42)
         return NSRect(
             x: screen.frame.midX - triggerWidth / 2.0,
             y: screen.frame.maxY - triggerHeight,
@@ -351,10 +357,10 @@ final class NotchWindowController: NSObject {
             self.hoverExpandWorkItem = nil
             self.hoverAnchorPoint = nil
             guard !self.state.isExpanded, Date() >= self.hoverCooldownUntil else { return }
-            // Re-verify the pointer is still deliberately resting inside the core notch rect
+            // Re-verify the pointer is still inside the notch trigger rect
             let currentPos = NSEvent.mouseLocation
-            let strictRect = self.notchTriggerRect(on: screen, isDragging: false)
-            guard strictRect.contains(currentPos) else { return }
+            let rect = self.notchTriggerRect(on: screen, isDragging: false)
+            guard rect.contains(currentPos) else { return }
             self.state.expand()
         }
         hoverExpandWorkItem = item
@@ -367,7 +373,7 @@ final class NotchWindowController: NSObject {
             guard let self = self else { return }
             self.hoverCollapseWorkItem = nil
             guard self.state.isExpanded, !self.state.isPinnedOpen else { return }
-            self.hoverCooldownUntil = Date().addingTimeInterval(0.65)
+            self.hoverCooldownUntil = Date().addingTimeInterval(0.35)
             self.state.collapse()
         }
         hoverCollapseWorkItem = item

@@ -228,17 +228,16 @@ struct CompactNotchView: View {
         case .volume(let level, let muted):
             Image(systemName: muted || level <= 0.01 ? "speaker.slash.fill" : (level < 0.35 ? "speaker.wave.1.fill" : (level < 0.7 ? "speaker.wave.2.fill" : "speaker.wave.3.fill")))
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(muted ? .red : .green)
+                .foregroundColor(muted ? .white.opacity(0.45) : .white.opacity(0.92))
                 .contentTransition(.symbolEffect(.replace))
         case .brightness:
             Image(systemName: "sun.max.fill")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(.yellow)
+                .foregroundColor(.white.opacity(0.92))
         case .batteryPluggedIn:
             Image(systemName: "bolt.fill")
                 .font(.system(size: 13, weight: .bold))
-                .foregroundColor(.green)
-                .shadow(color: .green.opacity(0.8), radius: 5)
+                .foregroundColor(Color(red: 0.30, green: 0.84, blue: 0.50))
                 .symbolEffect(.pulse)
         case .batteryUnplugged:
             Image(systemName: "battery.75")
@@ -247,8 +246,7 @@ struct CompactNotchView: View {
         case .batteryLow:
             Image(systemName: "battery.25")
                 .font(.system(size: 13, weight: .bold))
-                .foregroundColor(.red)
-                .shadow(color: .red.opacity(0.75), radius: 5)
+                .foregroundColor(Color(red: 0.96, green: 0.34, blue: 0.34))
                 .symbolEffect(.pulse)
         case .timerCompleted(_, _, let color):
             Image(systemName: "bell.and.waves.left.and.right.fill")
@@ -262,29 +260,29 @@ struct CompactNotchView: View {
     private func hudRightLabel(_ hud: NotchHUDPayload) -> some View {
         switch hud {
         case .volume(let level, let muted):
-            Text(muted ? "Mute" : "\(Int(round(level * 100)))%")
-                .font(.system(size: 11, weight: .bold, design: .rounded))
-                .foregroundColor(muted ? .red : .white)
+            Text(muted ? "Muted" : "\(Int(round(level * 100)))%")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundColor(muted ? .white.opacity(0.45) : .white.opacity(0.92))
                 .monospacedDigit()
                 .contentTransition(.numericText())
         case .brightness(let level):
             Text("\(Int(round(level * 100)))%")
-                .font(.system(size: 11, weight: .bold, design: .rounded))
-                .foregroundColor(.yellow)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundColor(.white.opacity(0.92))
                 .monospacedDigit()
                 .contentTransition(.numericText())
         case .batteryPluggedIn(let pct, _):
             Text("\(pct)%")
-                .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                .foregroundColor(.green)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundColor(Color(red: 0.30, green: 0.84, blue: 0.50))
         case .batteryUnplugged(let pct):
             Text("\(pct)%")
-                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundColor(.white.opacity(0.85))
         case .batteryLow(let pct):
             Text("\(pct)%")
-                .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                .foregroundColor(.red)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundColor(Color(red: 0.96, green: 0.34, blue: 0.34))
         case .timerCompleted(_, _, let color):
             Text("Done")
                 .font(.system(size: 10.5, weight: .bold, design: .rounded))
@@ -297,33 +295,35 @@ struct CompactNotchView: View {
         switch hud {
         case .volume(let level, let muted):
             hudLiquidSlider(
-                label: muted ? "Muted" : "Volume",
+                label: muted ? "Sound Muted" : "Volume",
                 progress: muted ? 0 : level,
-                gradient: muted ? [.red, .gray] : [.green, .mint]
+                gradient: muted
+                    ? [Color.white.opacity(0.32), Color.white.opacity(0.22)]
+                    : [Color.white.opacity(0.82), Color.white]
             )
         case .brightness(let level):
             hudLiquidSlider(
                 label: "Brightness",
                 progress: level,
-                gradient: [.orange, .yellow]
+                gradient: [Color.white.opacity(0.82), Color.white]
             )
         case .batteryPluggedIn(let pct, let watts):
             VStack(spacing: 4) {
                 HStack(spacing: 6) {
                     Text("Charging")
-                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                        .foregroundColor(.green)
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundColor(Color(red: 0.30, green: 0.84, blue: 0.50))
                     if watts > 1 {
                         Text(String(format: "· %.0fW Power", watts))
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.75))
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundColor(.white.opacity(0.68))
                     }
                     Spacer()
-                    Text("\(pct)%")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundColor(.white)
                 }
-                hudLiquidBar(progress: Double(pct) / 100.0, gradient: [.green, .mint])
+                hudLiquidBar(
+                    progress: Double(pct) / 100.0,
+                    gradient: [Color(red: 0.24, green: 0.76, blue: 0.44), Color(red: 0.32, green: 0.86, blue: 0.54)]
+                )
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 5)
@@ -331,14 +331,11 @@ struct CompactNotchView: View {
             VStack(spacing: 4) {
                 HStack {
                     Text("On Battery Power")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.88))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(.white.opacity(0.82))
                     Spacer()
-                    Text("\(pct)%")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundColor(.white.opacity(0.8))
                 }
-                hudLiquidBar(progress: Double(pct) / 100.0, gradient: [.white.opacity(0.65), .white])
+                hudLiquidBar(progress: Double(pct) / 100.0, gradient: [.white.opacity(0.70), .white.opacity(0.92)])
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 5)
@@ -346,14 +343,11 @@ struct CompactNotchView: View {
             VStack(spacing: 4) {
                 HStack {
                     Text("Low Battery — Plug in soon")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(.red)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(Color(red: 0.96, green: 0.34, blue: 0.34))
                     Spacer()
-                    Text("\(pct)%")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundColor(.red)
                 }
-                hudLiquidBar(progress: Double(pct) / 100.0, gradient: [.red, .orange])
+                hudLiquidBar(progress: Double(pct) / 100.0, gradient: [Color(red: 0.96, green: 0.34, blue: 0.34), .orange])
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 5)
@@ -373,20 +367,17 @@ struct CompactNotchView: View {
     }
 
     private func hudLiquidSlider(label: String, progress: Double, gradient: [Color]) -> some View {
-        VStack(spacing: 4) {
-            HStack {
-                Text(label)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.72))
-                Spacer()
-                Text("\(Int(round(progress * 100)))%")
-                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.9))
-            }
+        HStack(spacing: 10) {
+            Text(label)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundColor(.white.opacity(0.62))
+                .frame(minWidth: 54, alignment: .leading)
+
             hudLiquidBar(progress: progress, gradient: gradient)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 4)
+        .padding(.horizontal, 18)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
     }
 
     private func hudLiquidBar(progress: Double, gradient: [Color]) -> some View {
@@ -394,15 +385,14 @@ struct CompactNotchView: View {
             let clamped = max(0, min(1, progress))
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Color.white.opacity(0.15))
+                    .fill(Color.white.opacity(0.16))
                 Capsule()
                     .fill(LinearGradient(colors: gradient, startPoint: .leading, endPoint: .trailing))
-                    .frame(width: max(clamped > 0 ? 8 : 0, geo.size.width * CGFloat(clamped)))
-                    .shadow(color: (gradient.first ?? .white).opacity(0.5), radius: 5)
-                    .animation(.spring(response: 0.22, dampingFraction: 0.8), value: clamped)
+                    .frame(width: max(clamped > 0 ? 6 : 0, geo.size.width * CGFloat(clamped)))
+                    .animation(NotchSpring.snappy, value: clamped)
             }
         }
-        .frame(height: 6)
+        .frame(height: 5.5)
     }
 
     // MARK: - Non-Apple-Music Playing Strip (Spotify / YouTube / Browser / System Audio)

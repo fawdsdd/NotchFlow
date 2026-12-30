@@ -90,10 +90,7 @@ final class DisplayUtilitiesService: ObservableObject {
                 end tell
             end tell
             """
-            var errorDict: NSDictionary?
-            if let appleScript = NSAppleScript(source: script) {
-                appleScript.executeAndReturnError(&errorDict)
-            }
+            _ = AppleScriptRunner.shared.run(script)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                 self?.refreshDarkModeState()
             }

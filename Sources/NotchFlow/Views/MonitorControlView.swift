@@ -70,7 +70,7 @@ struct MonitorControlView: View {
 
                                 CustomSliderView(
                                     value: display.brightness,
-                                    accentColor: display.isBuiltIn ? .yellow : .cyan,
+                                    accentColor: display.isBuiltIn ? Color.white.opacity(0.94) : Color(red: 0.65, green: 0.88, blue: 1.0),
                                     leadingIcon: "sun.max.fill",
                                     onChange: { val in
                                         onInternalAdjustment?()
@@ -79,7 +79,7 @@ struct MonitorControlView: View {
                                 )
                             }
                             .padding(9)
-                            .liquidGlassSurface(cornerRadius: 12, tint: display.isBuiltIn ? .yellow : .cyan, tintOpacity: 0.06)
+                            .liquidGlassSurface(cornerRadius: 12, tint: .white, tintOpacity: 0.05)
                         }
 
                         // System Audio Volume
@@ -92,7 +92,7 @@ struct MonitorControlView: View {
                                     HStack(spacing: 5) {
                                         Image(systemName: monitor.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                                             .font(.system(size: 10.5))
-                                            .foregroundColor(monitor.isMuted ? .red : .green)
+                                            .foregroundColor(monitor.isMuted ? .white.opacity(0.45) : .white.opacity(0.90))
                                         Text(monitor.isMuted ? "System Sound (Muted)" : "System Sound")
                                             .font(.system(size: 11, weight: .medium))
                                             .foregroundColor(.white.opacity(0.92))
@@ -105,7 +105,7 @@ struct MonitorControlView: View {
 
                             CustomSliderView(
                                 value: monitor.isMuted ? 0 : monitor.systemVolume,
-                                accentColor: monitor.isMuted ? .gray : .green,
+                                accentColor: monitor.isMuted ? Color.white.opacity(0.35) : Color.white.opacity(0.94),
                                 leadingIcon: monitor.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
                                 onChange: { val in
                                     onInternalAdjustment?()
@@ -114,7 +114,7 @@ struct MonitorControlView: View {
                             )
                         }
                         .padding(9)
-                        .liquidGlassSurface(cornerRadius: 12, tint: .green, tintOpacity: 0.06)
+                        .liquidGlassSurface(cornerRadius: 12, tint: .white, tintOpacity: 0.05)
                     }
                 }
             }
