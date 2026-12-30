@@ -3,6 +3,12 @@ import UniformTypeIdentifiers
 
 struct NotchContainerView: View {
     @ObservedObject var state: NotchState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var stopShakeCount: CGFloat = 0
+    @State private var startBloomScale: CGFloat = 1.0
+    @State private var startRippleOpacity: Double = 0.0
+    @State private var startRippleColor: Color = .pink
 
     private var dynamicAccent: Color {
         if state.isDragTargeted {
@@ -21,17 +27,33 @@ struct NotchContainerView: View {
         if !state.isExpanded && state.ledService.isEnabled {
             return state.ledService.theme.color
         }
+        if state.shouldShowExternalAudioBar && (state.activeTab == .music || !state.isExpanded) {
+            return state.universalMediaService.externalMedia.source.accentColor
+        }
         if state.activeTab == .music || (!state.isExpanded && state.musicService.track.hasTrack) {
             return state.musicService.artworkAccentColor
         }
         return state.activeTab.accentColor
     }
 
+    private var secondaryAmbientAccent: Color {
+        switch state.activeTab {
+        case .music: return state.shouldShowExternalAudioBar ? .cyan : .purple
+        case .focus: return .pink
+        case .shelf: return .indigo
+        case .system: return .cyan
+        case .clipboard: return .blue
+        case .screenTime: return .cyan
+        case .currency: return .teal
+        }
+    }
+
     private var shouldAnimateRim: Bool {
         state.isDragTargeted ||
         state.hasActiveHUD ||
         state.ledService.isEnabled ||
-        (state.isExpanded && state.musicService.track.isPlaying)
+        (state.isExpanded && state.musicService.track.isPlaying) ||
+        state.shouldShowExternalAudioBar
     }
 
     var body: some View {
@@ -42,51 +64,91 @@ struct NotchContainerView: View {
 
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                // Deep obsidian base + dynamic ambient spotlight glow tied to active tab or album cover
-                shape
-                    .fill(Color.black)
-                    .overlay(
-                        RadialGradient(
-                            colors: [
-                                dynamicAccent.opacity(state.isExpanded ? 0.20 : (state.hasActiveHUD ? 0.16 : 0.0)),
-                                Color.clear
+                // Layered Liquid Glass shell
+                ZStack {
+                    if state.isExpanded {
+                        VibrantGlassBackdrop(material: .hudWindow, blendingMode: .behindWindow)
+                    }
+
+                    // Pure pitch-black physical camera notch fusion -> smoked Liquid Glass below
+                    LinearGradient(
+                        stops: state.isExpanded
+                            ? [
+                                .init(color: Color.black, location: 0.0),
+                                .init(color: Color.black.opacity(0.95), location: 0.11),
+                                .init(color: Color.black.opacity(0.76), location: 0.40),
+                                .init(color: Color.black.opacity(0.70), location: 1.0)
+                            ]
+                            : [
+                                .init(color: Color.black, location: 0.0),
+                                .init(color: Color.black.opacity(0.96), location: 1.0)
                             ],
-                            center: .top,
-                            startRadius: 10,
-                            endRadius: state.isExpanded ? 300 : 180
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+
+                    if state.isExpanded {
+                        LivingAmbientBackdrop(
+                            primaryColor: dynamicAccent,
+                            secondaryColor: secondaryAmbientAccent,
+                            isActive: state.isExpanded
                         )
-                        .clipShape(shape)
-                        .animation(.easeInOut(duration: 0.55), value: dynamicAccent)
-                        .animation(.easeInOut(duration: 0.35), value: state.isExpanded)
-                    )
-                    .overlay(
-                        NotchRimShimmer(
-                            shape: shape,
-                            accentColor: dynamicAccent,
-                            isActive: shouldAnimateRim
+                        .opacity(0.85)
+                    } else if state.hasActiveHUD || state.isDragTargeted || state.shouldShowExternalAudioBar {
+                        RadialGradient(
+                            colors: [dynamicAccent.opacity(0.18), .clear],
+                            center: .bottom,
+                            startRadius: 4,
+                            endRadius: 150
                         )
+                    }
+
+                    // Brief elastic bloom aura when audio starts playing
+                    if startRippleOpacity > 0.01 {
+                        RadialGradient(
+                            colors: [startRippleColor.opacity(0.36 * startRippleOpacity), .clear],
+                            center: .center,
+                            startRadius: 4,
+                            endRadius: 210
+                        )
+                        .allowsHitTesting(false)
+                    }
+                }
+                .clipShape(shape)
+                .overlay(
+                    NotchRimShimmer(
+                        shape: shape,
+                        accentColor: dynamicAccent,
+                        isActive: shouldAnimateRim,
+                        isExpanded: state.isExpanded
                     )
-                    .shadow(
-                        color: Color.black.opacity(state.isExpanded ? 0.65 : 0.30),
-                        radius: state.isExpanded ? 24 : 7,
-                        x: 0,
-                        y: state.isExpanded ? 11 : 2
-                    )
-                    .shadow(
-                        color: dynamicAccent.opacity(state.hasActiveHUD || state.isDragTargeted ? 0.24 : 0.0),
-                        radius: 14,
-                        x: 0,
-                        y: 4
-                    )
+                )
+                .shadow(
+                    color: Color.black.opacity(state.isExpanded ? 0.62 : 0.30),
+                    radius: state.isExpanded ? 26 : 7,
+                    x: 0,
+                    y: state.isExpanded ? 12 : 2
+                )
+                .shadow(
+                    color: dynamicAccent.opacity(
+                        startRippleOpacity > 0.05
+                            ? 0.38
+                            : (state.hasActiveHUD || state.isDragTargeted ? 0.24 : (state.isExpanded ? 0.10 : 0.0))
+                    ),
+                    radius: 16,
+                    x: 0,
+                    y: 4
+                )
 
                 if state.isExpanded {
                     ExpandedNotchView(state: state)
                         .padding(.horizontal, topCorner)
-                        .transition(.liquidMorph)
+                        .transition(reduceMotion ? .opacity : .liquidMorph)
                 } else {
                     CompactNotchView(
                         state: state,
                         music: state.musicService,
+                        universalMedia: state.universalMediaService,
                         lyrics: state.lyricsService,
                         shelf: state.fileShelfService,
                         utilities: state.utilitiesService,
@@ -99,12 +161,19 @@ struct NotchContainerView: View {
                 }
             }
             .frame(width: size.width, height: size.height)
-            .animation(.spring(response: 0.36, dampingFraction: 0.80), value: state.isExpanded)
-            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: state.shouldShowCompactLyricBar)
-            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: state.liveLyricsStyle)
-            .animation(.spring(response: 0.28, dampingFraction: 0.78), value: state.hasActiveHUD)
-            .animation(.spring(response: 0.30, dampingFraction: 0.82), value: state.ledService.isEnabled)
-            .animation(.spring(response: 0.30, dampingFraction: 0.82), value: state.hasBelowNotchStrip)
+            // Elastic start bloom + damped stop micro-vibration right on the Dynamic Island
+            .scaleEffect(startBloomScale, anchor: .top)
+            .modifier(VibrationShakeEffect(shakes: stopShakeCount, amplitude: reduceMotion ? 0 : 5.5))
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.fluid, value: state.isExpanded)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.shouldShowCompactLyricBar)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.shouldShowExternalAudioBar)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.liveLyricsStyle)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.hasActiveHUD)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.ledService.isEnabled)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.hasBelowNotchStrip)
+            .onReceive(state.universalMediaService.transitionPublisher) { transition in
+                handleAudioTransition(transition)
+            }
             .onDrop(of: [.fileURL, .image, .text], isTargeted: $state.isDragTargeted) { providers in
                 handleCompactDrop(providers: providers)
             }
@@ -113,6 +182,39 @@ struct NotchContainerView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .preferredColorScheme(.dark)
+    }
+
+    private func handleAudioTransition(_ transition: AudioPlaybackTransition) {
+        switch transition {
+        case .started(let color):
+            startRippleColor = color
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.58)) {
+                startBloomScale = reduceMotion ? 1.0 : 1.042
+                startRippleOpacity = 1.0
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+                withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+                    startBloomScale = 1.0
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.48) {
+                withAnimation(.easeOut(duration: 0.35)) {
+                    startRippleOpacity = 0.0
+                }
+            }
+
+        case .stopped:
+            if reduceMotion {
+                withAnimation(.easeOut(duration: 0.18)) {
+                    startRippleOpacity = 0.0
+                }
+            } else {
+                // Crisp tactile damped micro-vibration when audio stops/pauses
+                withAnimation(.easeOut(duration: 0.38)) {
+                    stopShakeCount += 1.0
+                }
+            }
+        }
     }
 
     private func handleCompactDrop(providers: [NSItemProvider]) -> Bool {

@@ -14,7 +14,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lyricsOffItem: NSMenuItem?
     private var hudToggleItem: NSMenuItem?
     private var ledToggleItem: NSMenuItem?
-    private var hoverExpandItem: NSMenuItem?
+    private var hoverCalmItem: NSMenuItem?
+    private var hoverBalancedItem: NSMenuItem?
+    private var hoverFastItem: NSMenuItem?
+    private var hoverClickOnlyItem: NSMenuItem?
     private var keepAwakeItem: NSMenuItem?
     private var launchAtLoginItem: NSMenuItem?
 
@@ -77,6 +80,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lyricsMenuItem.submenu = lyricsSubmenu
         menu.addItem(lyricsMenuItem)
 
+        // Hover Sensitivity submenu
+        let hoverMenuItem = NSMenuItem(title: "Notch Hover Sensitivity", action: nil, keyEquivalent: "")
+        let hoverSubmenu = NSMenu()
+
+        let calmItem = NSMenuItem(title: HoverSensitivity.calm.rawValue, action: #selector(setHoverCalm), keyEquivalent: "")
+        calmItem.target = self
+        self.hoverCalmItem = calmItem
+        hoverSubmenu.addItem(calmItem)
+
+        let balancedItem = NSMenuItem(title: HoverSensitivity.balanced.rawValue, action: #selector(setHoverBalanced), keyEquivalent: "")
+        balancedItem.target = self
+        self.hoverBalancedItem = balancedItem
+        hoverSubmenu.addItem(balancedItem)
+
+        let fastItem = NSMenuItem(title: HoverSensitivity.fast.rawValue, action: #selector(setHoverFast), keyEquivalent: "")
+        fastItem.target = self
+        self.hoverFastItem = fastItem
+        hoverSubmenu.addItem(fastItem)
+
+        hoverSubmenu.addItem(.separator())
+
+        let clickOnlyItem = NSMenuItem(title: HoverSensitivity.clickOnly.rawValue, action: #selector(setHoverClickOnly), keyEquivalent: "")
+        clickOnlyItem.target = self
+        self.hoverClickOnlyItem = clickOnlyItem
+        hoverSubmenu.addItem(clickOnlyItem)
+
+        hoverMenuItem.submenu = hoverSubmenu
+        menu.addItem(hoverMenuItem)
+
         let hudItem = NSMenuItem(title: "Volume & Brightness Key HUD", action: #selector(toggleHardwareHUD), keyEquivalent: "")
         hudItem.target = self
         hudItem.state = notchState.hudService.isHardwareHUDEnabled ? .on : .off
@@ -88,12 +120,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ledItem.state = notchState.ledService.isEnabled ? .on : .off
         self.ledToggleItem = ledItem
         menu.addItem(ledItem)
-
-        let hoverItem = NSMenuItem(title: "Expand on Hover", action: #selector(toggleExpandOnHover), keyEquivalent: "")
-        hoverItem.target = self
-        hoverItem.state = notchState.expandOnHover ? .on : .off
-        self.hoverExpandItem = hoverItem
-        menu.addItem(hoverItem)
 
         menu.addItem(.separator())
 
@@ -120,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.menu = menu
         statusItem = item
         updateLyricsMenuChecks(notchState.liveLyricsStyle)
+        updateHoverMenuChecks(notchState.hoverSensitivity)
     }
 
     private func bindMenuBarUpdates() {
@@ -137,6 +164,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
+        notchState.$hoverSensitivity
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] sensitivity in
+                self?.updateHoverMenuChecks(sensitivity)
+            }
+            .store(in: &cancellables)
+
         notchState.hudService.$isHardwareHUDEnabled
             .receive(on: DispatchQueue.main)
             .sink { [weak self] enabled in
@@ -148,13 +182,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] enabled in
                 self?.ledToggleItem?.state = enabled ? .on : .off
-            }
-            .store(in: &cancellables)
-
-        notchState.$expandOnHover
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] enabled in
-                self?.hoverExpandItem?.state = enabled ? .on : .off
             }
             .store(in: &cancellables)
 
@@ -170,6 +197,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lyricsSingleLineItem?.state = (style == .singleLine) ? .on : .off
         lyricsTwoLineItem?.state = (style == .twoLineKaraoke) ? .on : .off
         lyricsOffItem?.state = (style == .off) ? .on : .off
+    }
+
+    private func updateHoverMenuChecks(_ sensitivity: HoverSensitivity) {
+        hoverCalmItem?.state = (sensitivity == .calm) ? .on : .off
+        hoverBalancedItem?.state = (sensitivity == .balanced) ? .on : .off
+        hoverFastItem?.state = (sensitivity == .fast) ? .on : .off
+        hoverClickOnlyItem?.state = (sensitivity == .clickOnly) ? .on : .off
     }
 
     @objc private func toggleIslandExpanded() {
@@ -195,16 +229,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notchState.liveLyricsStyle = .off
     }
 
+    @objc private func setHoverCalm() {
+        notchState.hoverSensitivity = .calm
+    }
+
+    @objc private func setHoverBalanced() {
+        notchState.hoverSensitivity = .balanced
+    }
+
+    @objc private func setHoverFast() {
+        notchState.hoverSensitivity = .fast
+    }
+
+    @objc private func setHoverClickOnly() {
+        notchState.hoverSensitivity = .clickOnly
+    }
+
     @objc private func toggleHardwareHUD() {
         notchState.hudService.isHardwareHUDEnabled.toggle()
     }
 
     @objc private func toggleLEDBanner() {
         notchState.ledService.isEnabled.toggle()
-    }
-
-    @objc private func toggleExpandOnHover() {
-        notchState.expandOnHover.toggle()
     }
 
     @objc private func toggleKeepAwake() {

@@ -79,8 +79,7 @@ struct MonitorControlView: View {
                                 )
                             }
                             .padding(9)
-                            .background(Color.white.opacity(0.06))
-                            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            .liquidGlassSurface(cornerRadius: 12, tint: display.isBuiltIn ? .yellow : .cyan, tintOpacity: 0.06)
                         }
 
                         // System Audio Volume
@@ -96,7 +95,7 @@ struct MonitorControlView: View {
                                             .foregroundColor(monitor.isMuted ? .red : .green)
                                         Text(monitor.isMuted ? "System Sound (Muted)" : "System Sound")
                                             .font(.system(size: 11, weight: .medium))
-                                            .foregroundColor(.white.opacity(0.9))
+                                            .foregroundColor(.white.opacity(0.92))
                                     }
                                 }
                                 .buttonStyle(.plain)
@@ -115,8 +114,7 @@ struct MonitorControlView: View {
                             )
                         }
                         .padding(9)
-                        .background(Color.white.opacity(0.06))
-                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .liquidGlassSurface(cornerRadius: 12, tint: .green, tintOpacity: 0.06)
                     }
                 }
             }
@@ -211,17 +209,18 @@ private struct UtilityToggleCard: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(isActive ? accent.opacity(0.18) : Color.white.opacity(0.06))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(isActive ? accent.opacity(0.6) : Color.white.opacity(0.08), lineWidth: 1)
+            .padding(.vertical, 8.5)
+            .liquidGlassSurface(
+                cornerRadius: 12,
+                tint: accent,
+                tintOpacity: isActive ? 0.14 : 0.05,
+                accentBorder: isActive ? accent : nil,
+                elevated: isActive
             )
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .cursorSpecularGlow(cornerRadius: 12, color: accent)
             .opacity(isEnabled ? 1.0 : 0.45)
         }
-        .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
+        .buttonStyle(TactileSpringButtonStyle(scale: 0.97))
         .disabled(!isEnabled)
     }
 }

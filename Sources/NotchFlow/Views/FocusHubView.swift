@@ -646,18 +646,19 @@ private struct TimerRowCard: View {
                         .background(timer.color.color.opacity(0.24))
                         .foregroundColor(timer.color.color)
                         .clipShape(Circle())
+                        .contentTransition(.symbolEffect(.replace))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
 
                 Button(action: onReset) {
                     Image(systemName: "arrow.counterclockwise")
                         .font(.system(size: 10, weight: .semibold))
                         .frame(width: 22, height: 22)
                         .background(Color.white.opacity(0.08))
-                        .foregroundColor(.white.opacity(0.7))
+                        .foregroundColor(.white.opacity(0.75))
                         .clipShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
 
                 Button(action: onDelete) {
                     Image(systemName: "xmark")
@@ -667,17 +668,18 @@ private struct TimerRowCard: View {
                         .foregroundColor(.red.opacity(0.85))
                         .clipShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 11)
         .padding(.vertical, 8)
-        .background(Color.white.opacity(0.06))
-        .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(timer.isRunning ? timer.color.color.opacity(0.35) : Color.white.opacity(0.06), lineWidth: 1)
+        .liquidGlassSurface(
+            cornerRadius: 12,
+            tint: timer.color.color,
+            tintOpacity: timer.isRunning ? 0.09 : 0.05,
+            accentBorder: timer.isRunning ? timer.color.color : nil
         )
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .cursorSpecularGlow(cornerRadius: 12, color: timer.color.color)
     }
 }
 
@@ -709,7 +711,7 @@ private struct CountdownEventCard: View {
                     .lineLimit(1)
                 Text(Self.dateFormatter.string(from: event.targetDate))
                     .font(.system(size: 10))
-                    .foregroundColor(.white.opacity(0.48))
+                    .foregroundColor(.white.opacity(0.54))
             }
 
             Spacer()
@@ -726,10 +728,11 @@ private struct CountdownEventCard: View {
                         .font(.system(size: 10.5))
                         .frame(width: 22, height: 22)
                         .background(event.isPinnedToNotch ? Color.orange.opacity(0.26) : Color.white.opacity(0.08))
-                        .foregroundColor(event.isPinnedToNotch ? .orange : .white.opacity(0.6))
+                        .foregroundColor(event.isPinnedToNotch ? .orange : .white.opacity(0.65))
                         .clipShape(Circle())
+                        .symbolEffect(.bounce, value: event.isPinnedToNotch)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
                 .help(event.isPinnedToNotch ? "Unpin from notch" : "Pin countdown to notch")
 
                 Button(action: onDelete) {
@@ -740,16 +743,17 @@ private struct CountdownEventCard: View {
                         .foregroundColor(.red.opacity(0.8))
                         .clipShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 11)
         .padding(.vertical, 8)
-        .background(Color.white.opacity(0.06))
-        .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(event.isPinnedToNotch ? event.color.color.opacity(0.45) : Color.white.opacity(0.07), lineWidth: 1)
+        .liquidGlassSurface(
+            cornerRadius: 12,
+            tint: event.color.color,
+            tintOpacity: event.isPinnedToNotch ? 0.10 : 0.05,
+            accentBorder: event.isPinnedToNotch ? event.color.color : nil
         )
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .cursorSpecularGlow(cornerRadius: 12, color: event.color.color)
     }
 }

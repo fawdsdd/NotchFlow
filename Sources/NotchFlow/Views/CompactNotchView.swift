@@ -3,6 +3,7 @@ import SwiftUI
 struct CompactNotchView: View {
     @ObservedObject var state: NotchState
     @ObservedObject var music: AppleMusicService
+    @ObservedObject var universalMedia: UniversalMediaService
     @ObservedObject var lyrics: LyricsService
     @ObservedObject var shelf: FileShelfService
     @ObservedObject var utilities: DisplayUtilitiesService
@@ -28,7 +29,7 @@ struct CompactNotchView: View {
             }
             .frame(height: state.notchHeight)
 
-            // Below-notch Live Activity / HUD / LED / Lyrics strip
+            // Below-notch Live Activity / HUD / LED / External Audio / Lyrics strip
             if let hud = hudService.activeHUD {
                 hudOverlayStrip(hud)
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .top)), removal: .opacity))
@@ -43,6 +44,9 @@ struct CompactNotchView: View {
                 .padding(.horizontal, 14)
                 .padding(.bottom, 5)
                 .transition(.opacity)
+            } else if state.shouldShowExternalAudioBar {
+                externalAudioStrip(universalMedia.externalMedia)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             } else if state.shouldShowCompactLyricBar {
                 liveLyricsStrip
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -56,15 +60,16 @@ struct CompactNotchView: View {
         }
         .padding(.horizontal, 10)
         .contentShape(Rectangle())
-        .animation(.spring(response: 0.30, dampingFraction: 0.82), value: hudService.activeHUD)
-        .animation(.spring(response: 0.30, dampingFraction: 0.84), value: ledService.isEnabled)
+        .animation(NotchSpring.snappy, value: hudService.activeHUD)
+        .animation(NotchSpring.snappy, value: ledService.isEnabled)
+        .animation(NotchSpring.snappy, value: state.shouldShowExternalAudioBar)
         .onTapGesture {
             if hudService.activeHUD != nil {
                 hudService.dismissNow()
             } else if ledService.isEnabled {
                 state.focusSubMode = .led
                 state.expand(tab: .focus)
-            } else if music.track.hasTrack {
+            } else if state.shouldShowExternalAudioBar || music.track.hasTrack {
                 state.expand(tab: .music)
             } else if timerService.displayedNotchTimer != nil {
                 state.focusSubMode = .timers
@@ -89,6 +94,25 @@ struct CompactNotchView: View {
                 .fill(ledService.theme.color)
                 .frame(width: 8, height: 8)
                 .shadow(color: ledService.theme.color, radius: 5)
+        } else if state.shouldShowExternalAudioBar {
+            let ext = universalMedia.externalMedia
+            if let art = ext.artwork {
+                Image(nsImage: art)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: 21, height: 21)
+                    .clipShape(RoundedRectangle(cornerRadius: 5.5, style: .continuous))
+                    .shadow(color: ext.source.accentColor.opacity(ext.isPlaying ? 0.55 : 0.12), radius: 5)
+                    .scaleEffect(ext.isPlaying ? 1.0 : 0.92)
+                    .animation(NotchSpring.snappy, value: ext.isPlaying)
+            } else {
+                PlayingSymbolOrb(
+                    icon: ext.source.badgeIcon,
+                    color: ext.source.accentColor,
+                    isPlaying: ext.isPlaying,
+                    size: 21
+                )
+            }
         } else if music.track.hasTrack {
             if let art = music.track.artwork {
                 Image(nsImage: art)
@@ -146,6 +170,19 @@ struct CompactNotchView: View {
                 .padding(.vertical, 1.5)
                 .background(ledService.theme.color.opacity(0.2))
                 .clipShape(Capsule())
+        } else if state.shouldShowExternalAudioBar {
+            let ext = universalMedia.externalMedia
+            HStack(spacing: 6) {
+                AudioVisualizerView(
+                    isPlaying: ext.isPlaying,
+                    barColor: ext.source.accentColor
+                )
+                if let timer = timerService.displayedNotchTimer {
+                    Text(timer.formattedRemaining)
+                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                        .foregroundColor(timer.color.color)
+                }
+            }
         } else if music.track.hasTrack {
             HStack(spacing: 6) {
                 AudioVisualizerView(
@@ -366,6 +403,41 @@ struct CompactNotchView: View {
             }
         }
         .frame(height: 6)
+    }
+
+    // MARK: - Non-Apple-Music Playing Strip (Spotify / YouTube / Browser / System Audio)
+
+    private func externalAudioStrip(_ ext: ExternalMediaInfo) -> some View {
+        let displayLine: String = {
+            if !ext.subtitle.isEmpty && ext.subtitle != ext.title && !ext.title.contains(ext.subtitle) {
+                return "\(ext.title) — \(ext.subtitle)"
+            }
+            return ext.title.isEmpty ? ext.source.displayName : ext.title
+        }()
+
+        return HStack(spacing: 7) {
+            HStack(spacing: 3.5) {
+                Image(systemName: ext.source.badgeIcon)
+                    .font(.system(size: 8.5, weight: .bold))
+                Text(ext.isPlaying ? "PLAYING" : "PAUSED")
+                    .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+            }
+            .foregroundColor(ext.isPlaying ? ext.source.accentColor : .white.opacity(0.55))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(ext.source.accentColor.opacity(ext.isPlaying ? 0.18 : 0.08))
+            .clipShape(Capsule())
+
+            MarqueeText(
+                text: displayLine,
+                font: .system(size: 11.5, weight: .semibold, design: .rounded),
+                color: ext.isPlaying ? .white.opacity(0.94) : .white.opacity(0.55)
+            )
+            .frame(height: 16)
+        }
+        .padding(.horizontal, 14)
+        .padding(.bottom, 6)
+        .frame(height: 24)
     }
 
     // MARK: - Always-On Live Lyrics Strip

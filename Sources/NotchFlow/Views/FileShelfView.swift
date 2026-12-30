@@ -579,10 +579,15 @@ private struct ShelfItemCard: View {
                 .foregroundColor(.white.opacity(0.45))
         }
         .padding(8)
-        .background(Color.white.opacity(isHovered ? 0.13 : 0.07))
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .scaleEffect(isHovered ? 1.03 : 1.0)
-        .animation(.spring(response: 0.22, dampingFraction: 0.78), value: isHovered)
+        .liquidGlassSurface(
+            cornerRadius: 12,
+            tint: .cyan,
+            tintOpacity: isHovered ? 0.11 : 0.05,
+            accentBorder: isHovered ? .cyan : nil
+        )
+        .cursorSpecularGlow(cornerRadius: 12, color: .cyan)
+        .scaleEffect(isHovered ? 1.025 : 1.0)
+        .animation(NotchSpring.snappy, value: isHovered)
         .onHover { hovering in
             isHovered = hovering
         }

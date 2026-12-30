@@ -46,6 +46,24 @@ enum NotchTab: String, CaseIterable, Identifiable {
     }
 }
 
+enum HoverSensitivity: String, CaseIterable, Identifiable {
+    case calm = "Low (0.55s Dwell)"
+    case balanced = "Medium (0.42s Dwell)"
+    case fast = "Fast (0.22s Dwell)"
+    case clickOnly = "Click Only (No Hover)"
+
+    var id: String { rawValue }
+
+    var dwellSeconds: TimeInterval? {
+        switch self {
+        case .calm: return 0.55
+        case .balanced: return 0.42
+        case .fast: return 0.22
+        case .clickOnly: return nil
+        }
+    }
+}
+
 final class NotchState: ObservableObject {
     @Published var isExpanded: Bool = false
     @Published var isPinnedOpen: Bool = false
@@ -62,10 +80,15 @@ final class NotchState: ObservableObject {
         }
     }
 
-    @Published var expandOnHover: Bool {
+    @Published var hoverSensitivity: HoverSensitivity {
         didSet {
-            UserDefaults.standard.set(expandOnHover, forKey: "notchflow.expandOnHover")
+            UserDefaults.standard.set(hoverSensitivity.rawValue, forKey: "notchflow.hoverSensitivity")
         }
+    }
+
+    var expandOnHover: Bool {
+        get { hoverSensitivity != .clickOnly }
+        set { hoverSensitivity = newValue ? .balanced : .clickOnly }
     }
 
     var showCompactLyricsTicker: Bool {
@@ -78,6 +101,7 @@ final class NotchState: ObservableObject {
     @Published var hasPhysicalNotch: Bool = true
 
     let musicService: AppleMusicService
+    let universalMediaService: UniversalMediaService
     let lyricsService: LyricsService
     let fileShelfService: FileShelfService
     let fileConverterService: FileConverterService
@@ -101,16 +125,24 @@ final class NotchState: ObservableObject {
             self.liveLyricsStyle = .singleLine
         }
 
-        let savedHover = UserDefaults.standard.object(forKey: "notchflow.expandOnHover") as? Bool
-        self.expandOnHover = savedHover ?? true
+        if let savedSens = UserDefaults.standard.string(forKey: "notchflow.hoverSensitivity"),
+           let parsedSens = HoverSensitivity(rawValue: savedSens) {
+            self.hoverSensitivity = parsedSens
+        } else if let legacyHover = UserDefaults.standard.object(forKey: "notchflow.expandOnHover") as? Bool {
+            self.hoverSensitivity = legacyHover ? .balanced : .clickOnly
+        } else {
+            self.hoverSensitivity = .balanced
+        }
 
         let music = AppleMusicService()
+        let universalMedia = UniversalMediaService(appleMusic: music)
         let monitor = MonitorControlService()
         let stats = SystemStatsService()
         let timers = TimerCountdownService()
         let hud = NotchHUDService(monitorService: monitor, statsService: stats, timerService: timers)
 
         self.musicService = music
+        self.universalMediaService = universalMedia
         self.lyricsService = LyricsService(musicService: music)
         self.fileShelfService = FileShelfService()
         self.fileConverterService = FileConverterService()
@@ -126,6 +158,11 @@ final class NotchState: ObservableObject {
 
         // Forward live-activity changes that impact compact Dynamic Island sizing
         music.$track
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+
+        universalMedia.$externalMedia
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
@@ -165,6 +202,10 @@ final class NotchState: ObservableObject {
         liveLyricsStyle != .off && musicService.track.hasTrack
     }
 
+    var shouldShowExternalAudioBar: Bool {
+        !musicService.track.isPlaying && universalMediaService.externalMedia.isActive
+    }
+
     var hasActiveHUD: Bool {
         hudService.activeHUD != nil
     }
@@ -172,6 +213,7 @@ final class NotchState: ObservableObject {
     var hasBelowNotchStrip: Bool {
         hasActiveHUD ||
         ledService.isEnabled ||
+        shouldShowExternalAudioBar ||
         shouldShowCompactLyricBar ||
         (timerService.displayedNotchTimer != nil) ||
         (timerService.pinnedNotchEvent != nil)
@@ -192,10 +234,15 @@ final class NotchState: ObservableObject {
         }
 
         let hasWingsContent = musicService.track.hasTrack ||
+            shouldShowExternalAudioBar ||
             timerService.displayedNotchTimer != nil ||
             timerService.pinnedNotchEvent != nil
-        let wingWidth: CGFloat = hasWingsContent ? 90 : 48
+        let wingWidth: CGFloat = hasWingsContent ? 92 : 48
         let baseWidth = max(notchWidth + wingWidth * 2, 280)
+
+        if shouldShowExternalAudioBar {
+            return CGSize(width: max(baseWidth, 420), height: notchHeight + 30)
+        }
 
         if shouldShowCompactLyricBar {
             let extraHeight: CGFloat = (liveLyricsStyle == .twoLineKaraoke) ? 48 : 34

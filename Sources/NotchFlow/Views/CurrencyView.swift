@@ -54,18 +54,13 @@ struct CurrencyView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
-                .background(Color.white.opacity(0.08))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .liquidGlassSurface(cornerRadius: 12, tint: .mint, tintOpacity: 0.06)
 
                 // Quick amount pills + animated swap button
                 HStack(spacing: 6) {
                     ForEach(quickAmounts, id: \.self) { preset in
                         Button(action: {
-                            withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                            withAnimation(NotchSpring.snappy) {
                                 currency.amountText = preset
                             }
                         }) {
@@ -74,16 +69,16 @@ struct CurrencyView: View {
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3.5)
                                 .background(currency.amountText == preset ? Color.mint.opacity(0.28) : Color.white.opacity(0.07))
-                                .foregroundColor(currency.amountText == preset ? .mint : .white.opacity(0.7))
+                                .foregroundColor(currency.amountText == preset ? .mint : .white.opacity(0.75))
                                 .clipShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
                     }
 
                     Spacer()
 
                     Button(action: {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.72)) {
+                        withAnimation(NotchSpring.snappy) {
                             swapRotation += 180
                             currency.swapCurrencies()
                         }
@@ -101,7 +96,7 @@ struct CurrencyView: View {
                         .foregroundColor(.mint)
                         .clipShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
                 }
 
                 // Converted output card (tap to copy)
@@ -115,12 +110,12 @@ struct CurrencyView: View {
                                 .font(.system(size: 22, weight: .bold, design: .rounded))
                                 .foregroundColor(.white)
                                 .contentTransition(.numericText())
-                                .animation(.spring(response: 0.28, dampingFraction: 0.82), value: currency.convertedResult)
+                                .animation(NotchSpring.snappy, value: currency.convertedResult)
                         }
 
                         Text("1 \(fromInfo.code) = \(String(format: "%.4f", currency.unitRate)) \(toInfo.code)")
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .foregroundColor(.white.opacity(0.5))
+                            .foregroundColor(.white.opacity(0.58))
                     }
 
                     Spacer()
@@ -134,25 +129,15 @@ struct CurrencyView: View {
                                 systemImage: currency.copiedCode == toInfo.code ? "checkmark" : "doc.on.doc"
                             )
                             .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundColor(currency.copiedCode == toInfo.code ? .green : .white.opacity(0.75))
+                            .foregroundColor(currency.copiedCode == toInfo.code ? .green : .white.opacity(0.8))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
                     }
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
-                .background(
-                    LinearGradient(
-                        colors: [Color.mint.opacity(0.14), Color.teal.opacity(0.08)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .strokeBorder(Color.mint.opacity(0.32), lineWidth: 1)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .liquidGlassSurface(cornerRadius: 13, tint: .mint, tintOpacity: 0.11, accentBorder: .mint, elevated: true)
+                .cursorSpecularGlow(cornerRadius: 13, color: .mint)
 
                 Spacer(minLength: 0)
             }
@@ -167,7 +152,7 @@ struct CurrencyView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Quick Board (\(currency.amountText.isEmpty ? "0" : currency.amountText) \(fromInfo.code))")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.82))
+                    .foregroundColor(.white.opacity(0.85))
 
                 let gridCols = [
                     GridItem(.flexible(), spacing: 8),
@@ -183,7 +168,7 @@ struct CurrencyView: View {
                                 HStack {
                                     Text("\(entry.info.flag) \(entry.info.code)")
                                         .font(.system(size: 11, weight: .bold, design: .rounded))
-                                        .foregroundColor(.white.opacity(0.9))
+                                        .foregroundColor(.white.opacity(0.92))
                                     Spacer()
                                     if currency.copiedCode == entry.info.code {
                                         Image(systemName: "checkmark.circle.fill")
@@ -193,7 +178,7 @@ struct CurrencyView: View {
                                     } else {
                                         Text(entry.info.symbol)
                                             .font(.system(size: 10, weight: .semibold))
-                                            .foregroundColor(.mint.opacity(0.8))
+                                            .foregroundColor(.mint.opacity(0.85))
                                     }
                                 }
 
@@ -207,18 +192,15 @@ struct CurrencyView: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 8)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.white.opacity(0.06))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                    .strokeBorder(
-                                        currency.toCode == entry.info.code ? Color.mint.opacity(0.55) : Color.white.opacity(0.08),
-                                        lineWidth: 1
-                                    )
+                            .liquidGlassSurface(
+                                cornerRadius: 11,
+                                tint: .mint,
+                                tintOpacity: currency.toCode == entry.info.code ? 0.10 : 0.05,
+                                accentBorder: currency.toCode == entry.info.code ? .mint : nil
                             )
-                            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                             .cursorSpecularGlow(cornerRadius: 11, color: .mint)
                         }
-                        .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.97))
                         .staggeredEntrance(index: idx)
                         .help("Click to copy \(entry.info.code) value")
                     }

@@ -128,9 +128,8 @@ struct LiveSystemStatsView: View {
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity)
-                .background(Color.white.opacity(0.06))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .cursorSpecularGlow(cornerRadius: 12, color: cpuColor)
+                .liquidGlassSurface(cornerRadius: 13, tint: cpuColor, tintOpacity: 0.07)
+                .cursorSpecularGlow(cornerRadius: 13, color: cpuColor)
                 .staggeredEntrance(index: 0)
 
                 // RAM Card
@@ -168,13 +167,12 @@ struct LiveSystemStatsView: View {
 
                     Text(String(format: "%.1f / %.0f GB used", stats.ramUsedGB, stats.ramTotalGB))
                         .font(.system(size: 9.5, design: .monospaced))
-                        .foregroundColor(.white.opacity(0.55))
+                        .foregroundColor(.white.opacity(0.62))
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity)
-                .background(Color.white.opacity(0.06))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .cursorSpecularGlow(cornerRadius: 12, color: .purple)
+                .liquidGlassSurface(cornerRadius: 13, tint: .purple, tintOpacity: 0.07)
+                .cursorSpecularGlow(cornerRadius: 13, color: .purple)
                 .staggeredEntrance(index: 1)
 
                 // Network Speed Card
@@ -190,7 +188,7 @@ struct LiveSystemStatsView: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("↓ Down")
                                 .font(.system(size: 9))
-                                .foregroundColor(.white.opacity(0.45))
+                                .foregroundColor(.white.opacity(0.5))
                             Text(SystemStatsService.formatSpeed(stats.downloadBytesPerSec))
                                 .font(.system(size: 11.5, weight: .bold, design: .monospaced))
                                 .foregroundColor(.mint)
@@ -200,7 +198,7 @@ struct LiveSystemStatsView: View {
                         VStack(alignment: .trailing, spacing: 1) {
                             Text("↑ Up")
                                 .font(.system(size: 9))
-                                .foregroundColor(.white.opacity(0.45))
+                                .foregroundColor(.white.opacity(0.5))
                             Text(SystemStatsService.formatSpeed(stats.uploadBytesPerSec))
                                 .font(.system(size: 11.5, weight: .bold, design: .monospaced))
                                 .foregroundColor(.cyan)
@@ -214,9 +212,8 @@ struct LiveSystemStatsView: View {
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity)
-                .background(Color.white.opacity(0.06))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .cursorSpecularGlow(cornerRadius: 12, color: .mint)
+                .liquidGlassSurface(cornerRadius: 13, tint: .mint, tintOpacity: 0.07)
+                .cursorSpecularGlow(cornerRadius: 13, color: .mint)
                 .staggeredEntrance(index: 2)
             }
 
@@ -253,7 +250,7 @@ struct LiveSystemStatsView: View {
 
                         Text(batterySubtitle)
                             .font(.system(size: 10.5))
-                            .foregroundColor(.white.opacity(0.55))
+                            .foregroundColor(.white.opacity(0.62))
                     }
                 }
 
@@ -281,19 +278,16 @@ struct LiveSystemStatsView: View {
                 }) {
                     Image(systemName: "bolt.circle.fill")
                         .font(.system(size: 16))
-                        .foregroundColor(.green.opacity(0.85))
+                        .foregroundColor(.green.opacity(0.9))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
                 .help("Preview Charging Dynamic Island pop-out")
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
-            .background(Color.white.opacity(0.06))
-            .overlay(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .strokeBorder(batteryColor.opacity(0.28), lineWidth: 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .liquidGlassSurface(cornerRadius: 14, tint: batteryColor, tintOpacity: 0.08, accentBorder: batteryColor, elevated: true)
+            .cursorSpecularGlow(cornerRadius: 14, color: batteryColor)
+            .staggeredEntrance(index: 3)
 
             Spacer(minLength: 0)
         }

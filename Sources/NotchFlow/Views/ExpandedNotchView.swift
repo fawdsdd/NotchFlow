@@ -95,12 +95,12 @@ struct ExpandedNotchView: View {
             }
             .frame(height: max(state.notchHeight, 30))
 
-            // Matched-geometry animated sliding tab bar (clear below hardware notch)
+            // Liquid Glass segmented tab bar with sliding specular capsule
             HStack(spacing: 3) {
                 ForEach(NotchTab.allCases) { tab in
                     let isSelected = (state.activeTab == tab)
                     Button(action: {
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                        withAnimation(NotchSpring.snappy) {
                             state.activeTab = tab
                         }
                         if tab == .system {
@@ -116,7 +116,7 @@ struct ExpandedNotchView: View {
                         HStack(spacing: 4.5) {
                             Image(systemName: tab.icon)
                                 .font(.system(size: 10, weight: .semibold))
-                                .foregroundColor(isSelected ? tab.accentColor : .white.opacity(0.55))
+                                .foregroundColor(isSelected ? tab.accentColor : .white.opacity(0.60))
                             Text(tab.rawValue)
                                 .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium, design: .rounded))
 
@@ -132,30 +132,63 @@ struct ExpandedNotchView: View {
                                 Circle()
                                     .fill(Color.orange)
                                     .frame(width: 5, height: 5)
+                                    .shadow(color: .orange.opacity(0.8), radius: 3)
                             }
                         }
                         .padding(.horizontal, 9.5)
-                        .padding(.vertical, 5)
-                        .foregroundColor(isSelected ? .white : .white.opacity(0.62))
+                        .padding(.vertical, 5.5)
+                        .foregroundColor(isSelected ? .white : .white.opacity(0.68))
                         .background {
                             if isSelected {
                                 Capsule()
-                                    .fill(Color.white.opacity(0.14))
+                                    .fill(.ultraThinMaterial)
                                     .overlay(
                                         Capsule()
-                                            .strokeBorder(tab.accentColor.opacity(0.45), lineWidth: 0.9)
+                                            .fill(
+                                                LinearGradient(
+                                                    colors: [Color.white.opacity(0.18), tab.accentColor.opacity(0.14)],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                )
+                                            )
                                     )
-                                    .shadow(color: tab.accentColor.opacity(0.25), radius: 6, y: 1)
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(
+                                                LinearGradient(
+                                                    colors: [Color.white.opacity(0.36), tab.accentColor.opacity(0.45), Color.white.opacity(0.08)],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                ),
+                                                lineWidth: 0.9
+                                            )
+                                    )
+                                    .shadow(color: tab.accentColor.opacity(0.24), radius: 7, y: 1)
                                     .matchedGeometryEffect(id: "activeTabPill", in: tabNS)
                             }
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
                 }
             }
-            .padding(3)
-            .background(Color.white.opacity(0.05))
-            .clipShape(Capsule())
+            .padding(3.5)
+            .background(
+                ZStack {
+                    Capsule().fill(Color.black.opacity(0.34))
+                    Capsule().fill(.ultraThinMaterial)
+                }
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.22), Color.white.opacity(0.06)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.85
+                    )
+            )
             .padding(.top, 4)
             .padding(.bottom, 8)
 
@@ -165,6 +198,7 @@ struct ExpandedNotchView: View {
                 case .music:
                     MusicLyricsView(
                         music: state.musicService,
+                        universalMedia: state.universalMediaService,
                         lyrics: state.lyricsService
                     )
                     .transition(.liquidMorph)

@@ -123,6 +123,13 @@ final class NotchWindowController: NSObject {
             }
             .store(in: &cancellables)
 
+        state.universalMediaService.$externalMedia
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.scheduleCompactResizeIfNeeded()
+            }
+            .store(in: &cancellables)
+
         state.hudService.$activeHUD
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -253,6 +260,9 @@ final class NotchWindowController: NSObject {
         }
     }
 
+    private var hoverCooldownUntil: Date = .distantPast
+    private var hoverAnchorPoint: NSPoint?
+
     private func handlePointerEvent(_ event: NSEvent) {
         guard state.isVisible, let screen = targetScreen() else { return }
         let mouseLocation = NSEvent.mouseLocation
@@ -276,30 +286,53 @@ final class NotchWindowController: NSObject {
                 scheduleCollapse()
             }
         } else {
-            // Check if pointer entered the top-center notch hover zone
-            let triggerWidth = isDragging ? max(state.notchWidth + 160, 360) : max(state.compactSize.width, 260)
-            let triggerHeight = isDragging ? max(state.notchHeight + 48, 80) : max(state.compactSize.height, state.notchHeight + 8)
-            let triggerRect = NSRect(
-                x: screen.frame.midX - triggerWidth / 2.0,
-                y: screen.frame.maxY - triggerHeight,
-                width: triggerWidth,
-                height: triggerHeight
-            )
+            // For normal hover, tighten the trigger strictly to the core physical notch
+            // (so moving near browser tabs or the live lyrics strip below won't accidentally pop it open).
+            // For dragging files, keep a generous drop target so stashing files stays effortless.
+            let triggerRect = notchTriggerRect(on: screen, isDragging: isDragging)
 
             if triggerRect.contains(mouseLocation) {
                 if isDragging && dragPasteboardHasDroppableContent() {
                     hoverExpandWorkItem?.cancel()
                     hoverExpandWorkItem = nil
+                    hoverAnchorPoint = nil
                     state.isDragTargeted = true
                     state.expand(tab: .shelf)
-                } else if state.expandOnHover {
-                    scheduleHoverExpand()
+                } else if let dwell = state.hoverSensitivity.dwellSeconds, Date() >= hoverCooldownUntil {
+                    // If cursor is actively zipping across the notch (> 14pt travel), restart the dwell timer
+                    if let anchor = hoverAnchorPoint {
+                        let dist = hypot(mouseLocation.x - anchor.x, mouseLocation.y - anchor.y)
+                        if dist > 14 {
+                            hoverExpandWorkItem?.cancel()
+                            hoverExpandWorkItem = nil
+                            hoverAnchorPoint = mouseLocation
+                        }
+                    } else {
+                        hoverAnchorPoint = mouseLocation
+                    }
+                    scheduleHoverExpand(dwell: dwell, screen: screen)
                 }
             } else {
                 hoverExpandWorkItem?.cancel()
                 hoverExpandWorkItem = nil
+                hoverAnchorPoint = nil
             }
         }
+    }
+
+    private func notchTriggerRect(on screen: NSScreen, isDragging: Bool) -> NSRect {
+        let triggerWidth = isDragging
+            ? max(state.notchWidth + 150, 350)
+            : max(state.notchWidth - 12, 168)
+        let triggerHeight = isDragging
+            ? max(state.notchHeight + 44, 76)
+            : max(state.notchHeight - 4, 24)
+        return NSRect(
+            x: screen.frame.midX - triggerWidth / 2.0,
+            y: screen.frame.maxY - triggerHeight,
+            width: triggerWidth,
+            height: triggerHeight
+        )
     }
 
     private func dragPasteboardHasDroppableContent() -> Bool {
@@ -311,16 +344,21 @@ final class NotchWindowController: NSObject {
         return !supported.isDisjoint(with: Set(types))
     }
 
-    private func scheduleHoverExpand() {
+    private func scheduleHoverExpand(dwell: TimeInterval, screen: NSScreen) {
         guard hoverExpandWorkItem == nil else { return }
         let item = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
             self.hoverExpandWorkItem = nil
-            guard !self.state.isExpanded else { return }
+            self.hoverAnchorPoint = nil
+            guard !self.state.isExpanded, Date() >= self.hoverCooldownUntil else { return }
+            // Re-verify the pointer is still deliberately resting inside the core notch rect
+            let currentPos = NSEvent.mouseLocation
+            let strictRect = self.notchTriggerRect(on: screen, isDragging: false)
+            guard strictRect.contains(currentPos) else { return }
             self.state.expand()
         }
         hoverExpandWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: item)
+        DispatchQueue.main.asyncAfter(deadline: .now() + dwell, execute: item)
     }
 
     private func scheduleCollapse() {
@@ -329,6 +367,7 @@ final class NotchWindowController: NSObject {
             guard let self = self else { return }
             self.hoverCollapseWorkItem = nil
             guard self.state.isExpanded, !self.state.isPinnedOpen else { return }
+            self.hoverCooldownUntil = Date().addingTimeInterval(0.65)
             self.state.collapse()
         }
         hoverCollapseWorkItem = item

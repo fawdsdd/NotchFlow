@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MusicLyricsView: View {
     @ObservedObject var music: AppleMusicService
+    @ObservedObject var universalMedia: UniversalMediaService
     @ObservedObject var lyrics: LyricsService
 
     @State private var isScrubbing = false
@@ -9,24 +10,238 @@ struct MusicLyricsView: View {
     @State private var artTiltX: Double = 0
     @State private var artTiltY: Double = 0
 
+    private var showingExternalAudio: Bool {
+        !music.track.isPlaying && universalMedia.externalMedia.isActive
+    }
+
     var body: some View {
-        HStack(spacing: 14) {
-            // Left column: Apple Music Player
-            playerColumn
-                .frame(width: 248)
+        if showingExternalAudio {
+            externalMediaDeck(universalMedia.externalMedia)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+                .padding(.top, 4)
+        } else {
+            HStack(spacing: 14) {
+                // Left column: Apple Music Player
+                playerColumn
+                    .frame(width: 248)
 
-            // Subtle vertical divider
-            Rectangle()
-                .fill(Color.white.opacity(0.10))
-                .frame(width: 1)
-                .padding(.vertical, 6)
+                // Subtle vertical divider
+                Rectangle()
+                    .fill(Color.white.opacity(0.10))
+                    .frame(width: 1)
+                    .padding(.vertical, 6)
 
-            // Right column: Real-time synced karaoke lyrics
-            lyricsColumn
-                .frame(maxWidth: .infinity)
+                // Right column: Real-time synced karaoke lyrics
+                lyricsColumn
+                    .frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 12)
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
+    }
+
+    // MARK: - Universal Audio Control Deck (Spotify / YouTube / Browser / System Audio)
+
+    private func externalMediaDeck(_ ext: ExternalMediaInfo) -> some View {
+        let extColor = ext.source.accentColor
+
+        return HStack(spacing: 14) {
+            // Left: Artwork / Moving Playing Orb + Transport Controls
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        if let artwork = ext.artwork {
+                            Image(nsImage: artwork)
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                                .frame(width: 72, height: 72)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .shadow(color: extColor.opacity(ext.isPlaying ? 0.5 : 0.16), radius: 12, y: 4)
+                        } else {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [extColor.opacity(0.32), Color.black.opacity(0.5)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                                .frame(width: 72, height: 72)
+                                .overlay(
+                                    PlayingSymbolOrb(
+                                        icon: ext.source.badgeIcon,
+                                        color: extColor,
+                                        isPlaying: ext.isPlaying,
+                                        size: 42
+                                    )
+                                )
+                                .shadow(color: extColor.opacity(ext.isPlaying ? 0.35 : 0.1), radius: 10, y: 3)
+                        }
+                    }
+                    .onTapGesture {
+                        universalMedia.openCurrentSourceApp()
+                    }
+                    .help("Open \(ext.source.displayName)")
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 5) {
+                            Image(systemName: ext.source.badgeIcon)
+                                .font(.system(size: 9.5, weight: .bold))
+                            Text(ext.source.displayName)
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                        }
+                        .foregroundColor(extColor)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(extColor.opacity(0.18))
+                        .clipShape(Capsule())
+
+                        Text(ext.title.isEmpty ? "Playing Sound" : ext.title)
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .foregroundColor(.white)
+                            .lineLimit(2)
+
+                        if !ext.subtitle.isEmpty {
+                            Text(ext.subtitle)
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundColor(.white.opacity(0.66))
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+
+                // Spotify / Known-Duration Progress Bar
+                if ext.duration > 0 {
+                    VStack(spacing: 4) {
+                        GeometryReader { geo in
+                            let width = max(1, geo.size.width)
+                            let progress = max(0, min(1, ext.position / max(1, ext.duration)))
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color.white.opacity(0.16))
+                                    .frame(height: 5)
+                                Capsule()
+                                    .fill(extColor)
+                                    .frame(width: width * progress, height: 5)
+                                    .shadow(color: extColor.opacity(0.5), radius: 4)
+                            }
+                            .frame(height: 14)
+                            .contentShape(Rectangle())
+                            .gesture(
+                                DragGesture(minimumDistance: 0)
+                                    .onEnded { value in
+                                        guard ext.canSeek else { return }
+                                        let ratio = max(0, min(1, value.location.x / width))
+                                        universalMedia.seekSpotify(to: Double(ratio) * ext.duration)
+                                    }
+                            )
+                        }
+                        .frame(height: 14)
+
+                        HStack {
+                            Text(formatTime(ext.position))
+                            Spacer()
+                            Text(formatTime(ext.duration))
+                        }
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.48))
+                    }
+                }
+
+                // Universal Transport Controls
+                HStack(spacing: 24) {
+                    Spacer()
+
+                    Button(action: { universalMedia.previousTrack() }) {
+                        Image(systemName: "backward.fill")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.92))
+                    }
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.88))
+
+                    Button(action: { universalMedia.togglePlayPause() }) {
+                        ZStack {
+                            Circle()
+                                .fill(Color.white)
+                                .frame(width: 44, height: 44)
+                                .shadow(color: extColor.opacity(0.42), radius: 10, y: 2)
+                            Image(systemName: ext.isPlaying ? "pause.fill" : "play.fill")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundColor(.black)
+                                .offset(x: ext.isPlaying ? 0 : 1)
+                                .contentTransition(.symbolEffect(.replace))
+                        }
+                    }
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
+
+                    Button(action: { universalMedia.nextTrack() }) {
+                        Image(systemName: "forward.fill")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.92))
+                    }
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.88))
+
+                    Spacer()
+                }
+                .padding(.top, 4)
+
+                Spacer(minLength: 0)
+            }
+            .padding(14)
+            .frame(width: 318)
+            .liquidGlassSurface(cornerRadius: 14, tint: extColor, tintOpacity: 0.09, accentBorder: extColor, elevated: true)
+
+            // Right: Live Audio Waveform Stage + Quick Source Actions
+            VStack(spacing: 12) {
+                Spacer(minLength: 0)
+
+                HStack(spacing: 6) {
+                    AudioVisualizerView(isPlaying: ext.isPlaying, barColor: extColor)
+                        .scaleEffect(1.85)
+                }
+                .frame(height: 36)
+
+                Text(ext.isPlaying ? "Live Audio Active" : "Playback Paused")
+                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                    .foregroundColor(.white.opacity(0.92))
+
+                Text("Controlling \(ext.source.displayName) directly from your notch")
+                    .font(.system(size: 10.5))
+                    .foregroundColor(.white.opacity(0.54))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
+
+                HStack(spacing: 8) {
+                    Button(action: { universalMedia.openCurrentSourceApp() }) {
+                        Label("Open Source", systemImage: "arrow.up.forward.app")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(extColor.opacity(0.22))
+                            .foregroundColor(extColor)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
+
+                    Button(action: { music.openAppleMusic() }) {
+                        Label("Apple Music", systemImage: "music.note")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Color.white.opacity(0.1))
+                            .foregroundColor(.white.opacity(0.85))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
+                }
+
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .liquidGlassSurface(cornerRadius: 14, tint: extColor, tintOpacity: 0.06)
+        }
     }
 
     private var accent: Color {
@@ -332,10 +547,9 @@ struct MusicLyricsView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background(Color.white.opacity(0.05))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .liquidGlassSurface(cornerRadius: 14, tint: accent, tintOpacity: 0.08, elevated: false)
         }
         .padding(.top, 4)
     }

@@ -78,29 +78,27 @@ struct ScreenTimeView: View {
                     .clipShape(Capsule())
                 }
 
-                // Chart area
+                // Liquid Glass Chart Chamber
                 ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color.white.opacity(0.05))
-
                     if isWeekly {
                         WeeklyBarChartView(
                             points: screenTime.weeklyChartPoints(),
                             totalSeconds: total
                         )
                         .padding(12)
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)), removal: .opacity))
+                        .transition(.liquidMorph)
                     } else {
                         CategoryDonutChartView(
                             categories: categories,
                             totalSeconds: total
                         )
                         .padding(10)
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)), removal: .opacity))
+                        .transition(.liquidMorph)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .animation(.spring(response: 0.38, dampingFraction: 0.84), value: isWeekly)
+                .liquidGlassSurface(cornerRadius: 14, tint: .emeraldAccent, tintOpacity: 0.07)
+                .animation(NotchSpring.fluid, value: isWeekly)
             }
             .frame(width: 248)
 
@@ -115,13 +113,13 @@ struct ScreenTimeView: View {
                     HStack(spacing: 2) {
                         ForEach(ScreenTimeGrouping.allCases) { item in
                             Button(action: {
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                                withAnimation(NotchSpring.snappy) {
                                     grouping = item
                                 }
                             }) {
                                 Text(item.rawValue)
                                     .font(.system(size: 10.5, weight: grouping == item ? .semibold : .medium))
-                                    .foregroundColor(grouping == item ? .white : .white.opacity(0.55))
+                                    .foregroundColor(grouping == item ? .white : .white.opacity(0.58))
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 4)
                                     .background {
@@ -132,7 +130,7 @@ struct ScreenTimeView: View {
                                         }
                                     }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
                         }
                     }
                     .padding(2)
@@ -147,7 +145,7 @@ struct ScreenTimeView: View {
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundColor(.white.opacity(0.45))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
                     }
                 }
 
@@ -165,23 +163,24 @@ struct ScreenTimeView: View {
                             .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.white.opacity(0.04))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .liquidGlassSurface(cornerRadius: 12, tint: .emeraldAccent, tintOpacity: 0.05)
                 } else {
                     ScrollView(.vertical, showsIndicators: false) {
                         LazyVStack(spacing: 7) {
                             if grouping == .byApp {
                                 let maxAppSecs = max(1, apps.first?.seconds ?? 1)
-                                ForEach(apps.prefix(12)) { app in
+                                ForEach(Array(apps.prefix(12).enumerated()), id: \.element.id) { idx, app in
                                     AppUsageRow(
                                         entry: app,
                                         icon: screenTime.appIcon(for: app),
                                         ratio: app.seconds / maxAppSecs
                                     )
+                                    .staggeredEntrance(index: idx)
                                 }
                             } else {
-                                ForEach(categories) { cat in
+                                ForEach(Array(categories.enumerated()), id: \.element.id) { idx, cat in
                                     CategoryUsageRow(breakdown: cat)
+                                        .staggeredEntrance(index: idx)
                                 }
                             }
                         }

@@ -244,15 +244,19 @@ private struct ClipboardRowView: View {
                 }
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(isHovered ? Color.white.opacity(0.11) : Color.white.opacity(0.05))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .cursorSpecularGlow(cornerRadius: 10, color: kindColor)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 7.5)
+        .liquidGlassSurface(
+            cornerRadius: 11,
+            tint: kindColor,
+            tintOpacity: isHovered ? 0.10 : 0.04,
+            accentBorder: isHovered ? kindColor : nil
+        )
+        .cursorSpecularGlow(cornerRadius: 11, color: kindColor)
         .contentShape(Rectangle())
-        .scaleEffect(isHovered ? 1.005 : 1.0)
-        .animation(.easeOut(duration: 0.14), value: isHovered)
-        .animation(.spring(response: 0.25, dampingFraction: 0.8), value: isRecentlyCopied)
+        .scaleEffect(isHovered ? 1.008 : 1.0)
+        .animation(NotchSpring.snappy, value: isHovered)
+        .animation(NotchSpring.snappy, value: isRecentlyCopied)
         .onTapGesture {
             onCopy()
         }
