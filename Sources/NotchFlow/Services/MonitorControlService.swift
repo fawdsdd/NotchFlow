@@ -218,6 +218,28 @@ final class MonitorControlService: ObservableObject {
 
     // MARK: - Built-in Display Brightness
 
+    func readCurrentBuiltInBrightness() -> Double? {
+        guard let builtInID = displays.first(where: { $0.isBuiltIn })?.id ?? findBuiltInDisplayID() else {
+            return nil
+        }
+        return readBuiltInBrightness(builtInID)
+    }
+
+    func syncBuiltInBrightnessValue(_ value: Double) {
+        if let index = displays.firstIndex(where: { $0.isBuiltIn }) {
+            displays[index].brightness = max(0, min(1, value))
+        }
+    }
+
+    private func findBuiltInDisplayID() -> CGDirectDisplayID? {
+        var count: UInt32 = 0
+        CGGetOnlineDisplayList(0, nil, &count)
+        guard count > 0 else { return nil }
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        CGGetOnlineDisplayList(count, &ids, &count)
+        return ids.first(where: { CGDisplayIsBuiltin($0) != 0 })
+    }
+
     private func readBuiltInBrightness(_ displayID: CGDirectDisplayID) -> Double? {
         if let getFn = getCoreDisplayBrightness {
             let value = getFn(displayID)
@@ -403,6 +425,10 @@ final class MonitorControlService: ObservableObject {
     // MARK: - System Audio Output Volume (CoreAudio)
 
     func refreshSystemAudio() {
+        refreshSystemAudioSync()
+    }
+
+    func refreshSystemAudioSync() {
         guard let deviceID = defaultOutputDeviceID() else { return }
 
         var volume: Float32 = 0.5
@@ -416,9 +442,7 @@ final class MonitorControlService: ObservableObject {
         if AudioObjectHasProperty(deviceID, &volumeAddress) {
             let status = AudioObjectGetPropertyData(deviceID, &volumeAddress, 0, nil, &size, &volume)
             if status == noErr {
-                DispatchQueue.main.async {
-                    self.systemVolume = Double(max(0, min(1, volume)))
-                }
+                self.systemVolume = Double(max(0, min(1, volume)))
             }
         }
 
@@ -432,9 +456,7 @@ final class MonitorControlService: ObservableObject {
         if AudioObjectHasProperty(deviceID, &muteAddress) {
             let status = AudioObjectGetPropertyData(deviceID, &muteAddress, 0, nil, &muteSize, &muted)
             if status == noErr {
-                DispatchQueue.main.async {
-                    self.isMuted = (muted != 0)
-                }
+                self.isMuted = (muted != 0)
             }
         }
     }

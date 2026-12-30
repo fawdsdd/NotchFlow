@@ -63,7 +63,10 @@ struct NotchContainerView: View {
                         music: state.musicService,
                         lyrics: state.lyricsService,
                         shelf: state.fileShelfService,
-                        utilities: state.utilitiesService
+                        utilities: state.utilitiesService,
+                        timerService: state.timerService,
+                        ledService: state.ledService,
+                        hudService: state.hudService
                     )
                     .padding(.horizontal, topCorner)
                     .transition(.opacity)
@@ -73,6 +76,9 @@ struct NotchContainerView: View {
             .animation(.spring(response: 0.36, dampingFraction: 0.82), value: state.isExpanded)
             .animation(.spring(response: 0.30, dampingFraction: 0.86), value: state.shouldShowCompactLyricBar)
             .animation(.spring(response: 0.30, dampingFraction: 0.86), value: state.liveLyricsStyle)
+            .animation(.spring(response: 0.28, dampingFraction: 0.80), value: state.hasActiveHUD)
+            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: state.ledService.isEnabled)
+            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: state.hasBelowNotchStrip)
             .onDrop(of: [.fileURL, .image, .text], isTargeted: $state.isDragTargeted) { providers in
                 handleCompactDrop(providers: providers)
             }

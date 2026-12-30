@@ -3,6 +3,7 @@ import SwiftUI
 struct MonitorControlView: View {
     @ObservedObject var monitor: MonitorControlService
     @ObservedObject var utilities: DisplayUtilitiesService
+    var onInternalAdjustment: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 14) {
@@ -72,6 +73,7 @@ struct MonitorControlView: View {
                                     accentColor: display.isBuiltIn ? .yellow : .cyan,
                                     leadingIcon: "sun.max.fill",
                                     onChange: { val in
+                                        onInternalAdjustment?()
                                         monitor.setBrightness(val, for: display.id)
                                     }
                                 )
@@ -84,7 +86,10 @@ struct MonitorControlView: View {
                         // System Audio Volume
                         VStack(alignment: .leading, spacing: 5) {
                             HStack {
-                                Button(action: { monitor.toggleMute() }) {
+                                Button(action: {
+                                    onInternalAdjustment?()
+                                    monitor.toggleMute()
+                                }) {
                                     HStack(spacing: 5) {
                                         Image(systemName: monitor.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                                             .font(.system(size: 10.5))
@@ -104,6 +109,7 @@ struct MonitorControlView: View {
                                 accentColor: monitor.isMuted ? .gray : .green,
                                 leadingIcon: monitor.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
                                 onChange: { val in
+                                    onInternalAdjustment?()
                                     monitor.setSystemVolume(val)
                                 }
                             )

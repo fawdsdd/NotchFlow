@@ -8,7 +8,7 @@ struct ExpandedNotchView: View {
         VStack(spacing: 0) {
             // Top wing bar flanking the physical camera notch
             HStack(spacing: 0) {
-                // Left of notch: Brand + active status
+                // Left of notch: Brand + active indicators
                 HStack(spacing: 7) {
                     Circle()
                         .fill(
@@ -32,6 +32,16 @@ struct ExpandedNotchView: View {
                             .foregroundColor(.orange)
                             .help("Keep Awake is active")
                     }
+
+                    if let activeTimer = state.timerService.displayedNotchTimer {
+                        Text(activeTimer.formattedRemaining)
+                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .foregroundColor(activeTimer.color.color)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(activeTimer.color.color.opacity(0.18))
+                            .clipShape(Capsule())
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 18)
@@ -40,7 +50,7 @@ struct ExpandedNotchView: View {
                 Color.clear
                     .frame(width: max(state.notchWidth, 160), height: state.notchHeight)
 
-                // Right of notch: Live Lyrics Pill mode toggle, Pin toggle, Collapse
+                // Right of notch: Live Lyrics Pill mode toggle, LED quick toggle, Pin toggle, Collapse
                 HStack(spacing: 9) {
                     Button(action: { state.cycleLiveLyricsStyle() }) {
                         HStack(spacing: 3) {
@@ -54,7 +64,15 @@ struct ExpandedNotchView: View {
                         .foregroundColor(state.liveLyricsStyle == .off ? .white.opacity(0.45) : .pink)
                     }
                     .buttonStyle(.plain)
-                    .help("Always-on Live Lyrics: \(state.liveLyricsStyle.rawValue) (click to switch 1-Line / 2-Line / Off)")
+                    .help("Always-on Live Lyrics: \(state.liveLyricsStyle.rawValue)")
+
+                    Button(action: { state.ledService.isEnabled.toggle() }) {
+                        Image(systemName: "sparkles.rectangle.stack.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(state.ledService.isEnabled ? state.ledService.theme.color : .white.opacity(0.45))
+                    }
+                    .buttonStyle(.plain)
+                    .help(state.ledService.isEnabled ? "Turn off LED Banner" : "Show Scrolling LED Banner")
 
                     Button(action: { state.isPinnedOpen.toggle() }) {
                         Image(systemName: state.isPinnedOpen ? "pin.fill" : "pin")
@@ -78,41 +96,46 @@ struct ExpandedNotchView: View {
             .frame(height: max(state.notchHeight, 30))
 
             // Matched-geometry animated sliding tab bar (clear below hardware notch)
-            HStack(spacing: 4) {
+            HStack(spacing: 3) {
                 ForEach(NotchTab.allCases) { tab in
                     let isSelected = (state.activeTab == tab)
                     Button(action: {
                         withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
                             state.activeTab = tab
                         }
-                        if tab == .monitor {
+                        if tab == .system {
                             state.monitorService.refreshDisplays()
                             state.monitorService.refreshSystemAudio()
                             state.utilitiesService.refreshDarkModeState()
                             state.utilitiesService.refreshNightShiftState()
+                            state.statsService.sampleAll()
                         } else if tab == .currency {
                             state.currencyService.refreshRatesIfStale()
                         }
                     }) {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 4.5) {
                             Image(systemName: tab.icon)
-                                .font(.system(size: 10.5, weight: .semibold))
+                                .font(.system(size: 10, weight: .semibold))
                                 .foregroundColor(isSelected ? tab.accentColor : .white.opacity(0.55))
                             Text(tab.rawValue)
-                                .font(.system(size: 11, weight: isSelected ? .semibold : .medium, design: .rounded))
+                                .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium, design: .rounded))
 
                             if tab == .shelf && !state.fileShelfService.items.isEmpty {
                                 Text("\(state.fileShelfService.items.count)")
-                                    .font(.system(size: 9, weight: .bold, design: .rounded))
-                                    .padding(.horizontal, 4.5)
-                                    .padding(.vertical, 1)
+                                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 0.5)
                                     .background(Color.cyan.opacity(0.28))
                                     .foregroundColor(.cyan)
                                     .clipShape(Capsule())
+                            } else if tab == .focus && !state.timerService.runningTimers.isEmpty {
+                                Circle()
+                                    .fill(Color.orange)
+                                    .frame(width: 5, height: 5)
                             }
                         }
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 5.5)
+                        .padding(.horizontal, 9.5)
+                        .padding(.vertical, 5)
                         .foregroundColor(isSelected ? .white : .white.opacity(0.62))
                         .background {
                             if isSelected {
@@ -145,6 +168,13 @@ struct ExpandedNotchView: View {
                         lyrics: state.lyricsService
                     )
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
+                case .focus:
+                    FocusHubView(
+                        timerService: state.timerService,
+                        ledService: state.ledService,
+                        subMode: $state.focusSubMode
+                    )
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
                 case .shelf:
                     FileShelfView(
                         shelf: state.fileShelfService,
@@ -152,10 +182,13 @@ struct ExpandedNotchView: View {
                         subMode: $state.filesSubMode
                     )
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
-                case .monitor:
-                    MonitorControlView(
+                case .system:
+                    SystemHubView(
                         monitor: state.monitorService,
-                        utilities: state.utilitiesService
+                        utilities: state.utilitiesService,
+                        stats: state.statsService,
+                        hud: state.hudService,
+                        subMode: $state.systemSubMode
                     )
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.975)), removal: .opacity))
                 case .clipboard:

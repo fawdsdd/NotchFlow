@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lyricsSingleLineItem: NSMenuItem?
     private var lyricsTwoLineItem: NSMenuItem?
     private var lyricsOffItem: NSMenuItem?
+    private var hudToggleItem: NSMenuItem?
+    private var ledToggleItem: NSMenuItem?
     private var hoverExpandItem: NSMenuItem?
     private var keepAwakeItem: NSMenuItem?
     private var launchAtLoginItem: NSMenuItem?
@@ -75,6 +77,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lyricsMenuItem.submenu = lyricsSubmenu
         menu.addItem(lyricsMenuItem)
 
+        let hudItem = NSMenuItem(title: "Volume & Brightness Key HUD", action: #selector(toggleHardwareHUD), keyEquivalent: "")
+        hudItem.target = self
+        hudItem.state = notchState.hudService.isHardwareHUDEnabled ? .on : .off
+        self.hudToggleItem = hudItem
+        menu.addItem(hudItem)
+
+        let ledItem = NSMenuItem(title: "Scrolling LED Status Banner", action: #selector(toggleLEDBanner), keyEquivalent: "")
+        ledItem.target = self
+        ledItem.state = notchState.ledService.isEnabled ? .on : .off
+        self.ledToggleItem = ledItem
+        menu.addItem(ledItem)
+
         let hoverItem = NSMenuItem(title: "Expand on Hover", action: #selector(toggleExpandOnHover), keyEquivalent: "")
         hoverItem.target = self
         hoverItem.state = notchState.expandOnHover ? .on : .off
@@ -123,6 +137,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
+        notchState.hudService.$isHardwareHUDEnabled
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] enabled in
+                self?.hudToggleItem?.state = enabled ? .on : .off
+            }
+            .store(in: &cancellables)
+
+        notchState.ledService.$isEnabled
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] enabled in
+                self?.ledToggleItem?.state = enabled ? .on : .off
+            }
+            .store(in: &cancellables)
+
         notchState.$expandOnHover
             .receive(on: DispatchQueue.main)
             .sink { [weak self] enabled in
@@ -165,6 +193,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func setLyricsOff() {
         notchState.liveLyricsStyle = .off
+    }
+
+    @objc private func toggleHardwareHUD() {
+        notchState.hudService.isHardwareHUDEnabled.toggle()
+    }
+
+    @objc private func toggleLEDBanner() {
+        notchState.ledService.isEnabled.toggle()
     }
 
     @objc private func toggleExpandOnHover() {

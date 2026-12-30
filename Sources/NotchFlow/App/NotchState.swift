@@ -12,8 +12,9 @@ enum LiveLyricsStyle: String, CaseIterable, Identifiable {
 
 enum NotchTab: String, CaseIterable, Identifiable {
     case music = "Music"
+    case focus = "Focus"
     case shelf = "Files"
-    case monitor = "Monitor"
+    case system = "System"
     case clipboard = "Clipboard"
     case screenTime = "Screen"
     case currency = "Currency"
@@ -23,8 +24,9 @@ enum NotchTab: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .music: return "music.note.list"
+        case .focus: return "timer"
         case .shelf: return "tray.and.arrow.down.fill"
-        case .monitor: return "display"
+        case .system: return "cpu"
         case .clipboard: return "doc.on.clipboard"
         case .screenTime: return "chart.pie.fill"
         case .currency: return "dollarsign.arrow.circlepath"
@@ -34,8 +36,9 @@ enum NotchTab: String, CaseIterable, Identifiable {
     var accentColor: Color {
         switch self {
         case .music: return .pink
+        case .focus: return Color(red: 1.0, green: 0.42, blue: 0.34)
         case .shelf: return .cyan
-        case .monitor: return .orange
+        case .system: return .orange
         case .clipboard: return .purple
         case .screenTime: return Color(red: 0.22, green: 0.85, blue: 0.56)
         case .currency: return .mint
@@ -48,6 +51,8 @@ final class NotchState: ObservableObject {
     @Published var isPinnedOpen: Bool = false
     @Published var activeTab: NotchTab = .music
     @Published var filesSubMode: FilesSubMode = .shelf
+    @Published var focusSubMode: FocusSubMode = .timers
+    @Published var systemSubMode: SystemSubMode = .displays
     @Published var isDragTargeted: Bool = false
     @Published var isVisible: Bool = true
 
@@ -81,6 +86,10 @@ final class NotchState: ObservableObject {
     let clipboardService: ClipboardService
     let screenTimeService: ScreenTimeService
     let currencyService: CurrencyService
+    let timerService: TimerCountdownService
+    let statsService: SystemStatsService
+    let ledService: LEDBannerService
+    let hudService: NotchHUDService
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -96,17 +105,26 @@ final class NotchState: ObservableObject {
         self.expandOnHover = savedHover ?? true
 
         let music = AppleMusicService()
+        let monitor = MonitorControlService()
+        let stats = SystemStatsService()
+        let timers = TimerCountdownService()
+        let hud = NotchHUDService(monitorService: monitor, statsService: stats, timerService: timers)
+
         self.musicService = music
         self.lyricsService = LyricsService(musicService: music)
         self.fileShelfService = FileShelfService()
         self.fileConverterService = FileConverterService()
-        self.monitorService = MonitorControlService()
+        self.monitorService = monitor
         self.utilitiesService = DisplayUtilitiesService()
         self.clipboardService = ClipboardService()
         self.screenTimeService = ScreenTimeService()
         self.currencyService = CurrencyService()
+        self.timerService = timers
+        self.statsService = stats
+        self.ledService = LEDBannerService()
+        self.hudService = hud
 
-        // Forward nested service changes that impact compact Dynamic Island sizing
+        // Forward live-activity changes that impact compact Dynamic Island sizing
         music.$track
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
@@ -121,24 +139,77 @@ final class NotchState: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
+
+        hud.$activeHUD
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+
+        ledService.$isEnabled
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+
+        timers.$timers
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+
+        timers.$events
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
     }
 
-    /// Always stay alive like iPhone Dynamic Island whenever Apple Music has an active track
     var shouldShowCompactLyricBar: Bool {
         liveLyricsStyle != .off && musicService.track.hasTrack
     }
 
+    var hasActiveHUD: Bool {
+        hudService.activeHUD != nil
+    }
+
+    var hasBelowNotchStrip: Bool {
+        hasActiveHUD ||
+        ledService.isEnabled ||
+        shouldShowCompactLyricBar ||
+        (timerService.displayedNotchTimer != nil) ||
+        (timerService.pinnedNotchEvent != nil)
+    }
+
     var expandedSize: CGSize {
-        CGSize(width: 700, height: 376)
+        CGSize(width: 724, height: 392)
     }
 
     var compactSize: CGSize {
-        let wingWidth: CGFloat = musicService.track.hasTrack ? 86 : 46
-        let baseWidth = max(notchWidth + wingWidth * 2, 276)
+        if let hud = hudService.activeHUD {
+            let hudHeight: CGFloat = hud.isSliderHUD ? 36 : 40
+            return CGSize(width: max(notchWidth + 190, 380), height: notchHeight + hudHeight)
+        }
+
+        if ledService.isEnabled {
+            return CGSize(width: max(notchWidth + 210, 420), height: notchHeight + 32)
+        }
+
+        let hasWingsContent = musicService.track.hasTrack ||
+            timerService.displayedNotchTimer != nil ||
+            timerService.pinnedNotchEvent != nil
+        let wingWidth: CGFloat = hasWingsContent ? 90 : 48
+        let baseWidth = max(notchWidth + wingWidth * 2, 280)
+
         if shouldShowCompactLyricBar {
             let extraHeight: CGFloat = (liveLyricsStyle == .twoLineKaraoke) ? 48 : 34
-            return CGSize(width: max(baseWidth, 446), height: notchHeight + extraHeight)
+            return CGSize(width: max(baseWidth, 452), height: notchHeight + extraHeight)
         }
+
+        if timerService.displayedNotchTimer != nil {
+            return CGSize(width: max(baseWidth, 356), height: notchHeight + 28)
+        }
+
+        if timerService.pinnedNotchEvent != nil {
+            return CGSize(width: max(baseWidth, 344), height: notchHeight + 26)
+        }
+
         return CGSize(width: baseWidth, height: notchHeight + 4)
     }
 
@@ -156,11 +227,12 @@ final class NotchState: ObservableObject {
         if let tab = tab {
             activeTab = tab
         }
-        if activeTab == .monitor {
+        if activeTab == .system {
             monitorService.refreshDisplays()
             monitorService.refreshSystemAudio()
             utilitiesService.refreshDarkModeState()
             utilitiesService.refreshNightShiftState()
+            statsService.sampleAll()
         } else if activeTab == .currency {
             currencyService.refreshRatesIfStale()
         }

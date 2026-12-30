@@ -6,101 +6,380 @@ struct CompactNotchView: View {
     @ObservedObject var lyrics: LyricsService
     @ObservedObject var shelf: FileShelfService
     @ObservedObject var utilities: DisplayUtilitiesService
+    @ObservedObject var timerService: TimerCountdownService
+    @ObservedObject var ledService: LEDBannerService
+    @ObservedObject var hudService: NotchHUDService
 
     var body: some View {
         VStack(spacing: 0) {
-            // Top bar split around the physical MacBook Pro camera notch
+            // Top bar split cleanly around the physical MacBook Pro camera notch
             HStack(spacing: 0) {
-                // Left wing: Album Art / Keep Awake / Idle dot
-                HStack(spacing: 6) {
-                    if music.track.hasTrack {
-                        if let art = music.track.artwork {
-                            Image(nsImage: art)
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                                .frame(width: 21, height: 21)
-                                .clipShape(RoundedRectangle(cornerRadius: 5.5, style: .continuous))
-                                .shadow(color: Color.pink.opacity(music.track.isPlaying ? 0.45 : 0.1), radius: 4)
-                                .scaleEffect(music.track.isPlaying ? 1.0 : 0.92)
-                                .animation(.spring(response: 0.3, dampingFraction: 0.75), value: music.track.isPlaying)
-                        } else {
-                            RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-                                .fill(Color.pink.opacity(0.35))
-                                .frame(width: 21, height: 21)
-                                .overlay(
-                                    Image(systemName: "music.note")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundColor(.pink)
-                                )
-                        }
-                    } else if utilities.isKeepAwakeEnabled {
-                        Image(systemName: "cup.and.saucer.fill")
-                            .font(.system(size: 11))
-                            .foregroundColor(.orange)
-                    } else {
-                        Circle()
-                            .fill(Color.white.opacity(0.22))
-                            .frame(width: 6, height: 6)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, 10)
+                leftWing
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, 10)
 
-                // Center physical notch clearance
+                // Center physical camera notch clearance
                 Color.clear
                     .frame(width: max(state.notchWidth - 16, 150), height: state.notchHeight)
 
-                // Right wing: Live Audio Visualizer or Shelf Count
-                HStack(spacing: 6) {
-                    if music.track.hasTrack {
-                        AudioVisualizerView(
-                            isPlaying: music.track.isPlaying,
-                            barColor: .pink
-                        )
-                    } else if !shelf.items.isEmpty {
-                        HStack(spacing: 3) {
-                            Image(systemName: "tray.full.fill")
-                                .font(.system(size: 10))
-                                .foregroundColor(.cyan)
-                            Text("\(shelf.items.count)")
-                                .font(.system(size: 10, weight: .bold, design: .rounded))
-                                .foregroundColor(.white.opacity(0.85))
-                        }
-                    } else {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.28))
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 10)
+                rightWing
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 10)
             }
             .frame(height: state.notchHeight)
 
-            // Always-on iPhone Dynamic Island Live Lyrics strip
-            if state.shouldShowCompactLyricBar {
-                VStack(spacing: 2) {
-                    liveLyricPrimaryRow
-
-                    if state.liveLyricsStyle == .twoLineKaraoke {
-                        liveLyricSecondaryRow
-                    }
-
-                    // Sleek 2pt live playback progress hairline along bottom of Dynamic Island
-                    compactProgressBar
-                        .padding(.horizontal, 18)
-                        .padding(.top, 2)
-                        .padding(.bottom, 4)
-                }
-                .padding(.horizontal, 10)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+            // Below-notch Live Activity / HUD / LED / Lyrics strip
+            if let hud = hudService.activeHUD {
+                hudOverlayStrip(hud)
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .top)), removal: .opacity))
+            } else if ledService.isEnabled {
+                LEDMarqueeStrip(
+                    message: ledService.message,
+                    color: ledService.theme.color,
+                    pointsPerSecond: ledService.speed.pointsPerSecond,
+                    fontSize: 12.5
+                )
+                .frame(height: 24)
+                .padding(.horizontal, 14)
+                .padding(.bottom, 5)
+                .transition(.opacity)
+            } else if state.shouldShowCompactLyricBar {
+                liveLyricsStrip
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            } else if let runningTimer = timerService.displayedNotchTimer {
+                compactTimerStrip(runningTimer)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            } else if let pinnedEvent = timerService.pinnedNotchEvent {
+                compactEventStrip(pinnedEvent)
+                    .transition(.opacity)
             }
         }
         .padding(.horizontal, 10)
         .contentShape(Rectangle())
+        .animation(.spring(response: 0.30, dampingFraction: 0.82), value: hudService.activeHUD)
+        .animation(.spring(response: 0.30, dampingFraction: 0.84), value: ledService.isEnabled)
         .onTapGesture {
-            state.expand(tab: music.track.hasTrack ? .music : state.activeTab)
+            if hudService.activeHUD != nil {
+                hudService.dismissNow()
+            } else if ledService.isEnabled {
+                state.focusSubMode = .led
+                state.expand(tab: .focus)
+            } else if music.track.hasTrack {
+                state.expand(tab: .music)
+            } else if timerService.displayedNotchTimer != nil {
+                state.focusSubMode = .timers
+                state.expand(tab: .focus)
+            } else if timerService.pinnedNotchEvent != nil {
+                state.focusSubMode = .events
+                state.expand(tab: .focus)
+            } else {
+                state.expand()
+            }
         }
+    }
+
+    // MARK: - Left & Right Notch Wings
+
+    @ViewBuilder
+    private var leftWing: some View {
+        if let hud = hudService.activeHUD {
+            hudLeftIcon(hud)
+        } else if ledService.isEnabled {
+            Circle()
+                .fill(ledService.theme.color)
+                .frame(width: 8, height: 8)
+                .shadow(color: ledService.theme.color, radius: 5)
+        } else if music.track.hasTrack {
+            if let art = music.track.artwork {
+                Image(nsImage: art)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: 21, height: 21)
+                    .clipShape(RoundedRectangle(cornerRadius: 5.5, style: .continuous))
+                    .shadow(color: Color.pink.opacity(music.track.isPlaying ? 0.45 : 0.1), radius: 4)
+                    .scaleEffect(music.track.isPlaying ? 1.0 : 0.92)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.75), value: music.track.isPlaying)
+            } else {
+                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                    .fill(Color.pink.opacity(0.35))
+                    .frame(width: 21, height: 21)
+                    .overlay(
+                        Image(systemName: "music.note")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(.pink)
+                    )
+            }
+        } else if let timer = timerService.displayedNotchTimer {
+            ZStack {
+                Circle()
+                    .stroke(Color.white.opacity(0.18), lineWidth: 2.2)
+                Circle()
+                    .trim(from: 0, to: max(0.03, 1.0 - timer.progress))
+                    .stroke(timer.color.color, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .shadow(color: timer.color.color.opacity(0.7), radius: 3)
+            }
+            .frame(width: 17, height: 17)
+        } else if let event = timerService.pinnedNotchEvent {
+            Text(event.emoji)
+                .font(.system(size: 13))
+        } else if utilities.isKeepAwakeEnabled {
+            Image(systemName: "cup.and.saucer.fill")
+                .font(.system(size: 11))
+                .foregroundColor(.orange)
+        } else {
+            Circle()
+                .fill(Color.white.opacity(0.22))
+                .frame(width: 6, height: 6)
+        }
+    }
+
+    @ViewBuilder
+    private var rightWing: some View {
+        if let hud = hudService.activeHUD {
+            hudRightLabel(hud)
+        } else if ledService.isEnabled {
+            Text("LED")
+                .font(.system(size: 9, weight: .black, design: .monospaced))
+                .foregroundColor(ledService.theme.color)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1.5)
+                .background(ledService.theme.color.opacity(0.2))
+                .clipShape(Capsule())
+        } else if music.track.hasTrack {
+            HStack(spacing: 6) {
+                AudioVisualizerView(
+                    isPlaying: music.track.isPlaying,
+                    barColor: .pink
+                )
+                if let timer = timerService.displayedNotchTimer {
+                    Text(timer.formattedRemaining)
+                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                        .foregroundColor(timer.color.color)
+                }
+            }
+        } else if let timer = timerService.displayedNotchTimer {
+            Text(timer.formattedRemaining)
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .foregroundColor(timer.color.color)
+                .contentTransition(.numericText())
+        } else if let event = timerService.pinnedNotchEvent {
+            Text(event.shortBadge)
+                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                .foregroundColor(event.color.color)
+        } else if !shelf.items.isEmpty {
+            HStack(spacing: 3) {
+                Image(systemName: "tray.full.fill")
+                    .font(.system(size: 10))
+                    .foregroundColor(.cyan)
+                Text("\(shelf.items.count)")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundColor(.white.opacity(0.85))
+            }
+        } else {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundColor(.white.opacity(0.28))
+        }
+    }
+
+    // MARK: - Transient Volume / Brightness / Battery / Timer HUD Pop-Out
+
+    @ViewBuilder
+    private func hudLeftIcon(_ hud: NotchHUDPayload) -> some View {
+        switch hud {
+        case .volume(let level, let muted):
+            Image(systemName: muted || level <= 0.01 ? "speaker.slash.fill" : (level < 0.35 ? "speaker.wave.1.fill" : (level < 0.7 ? "speaker.wave.2.fill" : "speaker.wave.3.fill")))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(muted ? .red : .green)
+        case .brightness:
+            Image(systemName: "sun.max.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(.yellow)
+        case .batteryPluggedIn:
+            Image(systemName: "bolt.fill")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(.green)
+                .shadow(color: .green.opacity(0.8), radius: 5)
+        case .batteryUnplugged:
+            Image(systemName: "battery.75")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(.white.opacity(0.85))
+        case .batteryLow:
+            Image(systemName: "battery.25")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(.red)
+                .shadow(color: .red.opacity(0.75), radius: 5)
+        case .timerCompleted(_, _, let color):
+            Image(systemName: "bell.and.waves.left.and.right.fill")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundColor(color)
+        }
+    }
+
+    @ViewBuilder
+    private func hudRightLabel(_ hud: NotchHUDPayload) -> some View {
+        switch hud {
+        case .volume(let level, let muted):
+            Text(muted ? "Mute" : "\(Int(round(level * 100)))%")
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundColor(muted ? .red : .white)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+        case .brightness(let level):
+            Text("\(Int(round(level * 100)))%")
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundColor(.yellow)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+        case .batteryPluggedIn(let pct, _):
+            Text("\(pct)%")
+                .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                .foregroundColor(.green)
+        case .batteryUnplugged(let pct):
+            Text("\(pct)%")
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundColor(.white.opacity(0.85))
+        case .batteryLow(let pct):
+            Text("\(pct)%")
+                .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                .foregroundColor(.red)
+        case .timerCompleted(_, _, let color):
+            Text("Done")
+                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                .foregroundColor(color)
+        }
+    }
+
+    @ViewBuilder
+    private func hudOverlayStrip(_ hud: NotchHUDPayload) -> some View {
+        switch hud {
+        case .volume(let level, let muted):
+            hudLiquidSlider(
+                label: muted ? "Muted" : "Volume",
+                progress: muted ? 0 : level,
+                gradient: muted ? [.red, .gray] : [.green, .mint]
+            )
+        case .brightness(let level):
+            hudLiquidSlider(
+                label: "Brightness",
+                progress: level,
+                gradient: [.orange, .yellow]
+            )
+        case .batteryPluggedIn(let pct, let watts):
+            VStack(spacing: 4) {
+                HStack(spacing: 6) {
+                    Text("Charging")
+                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .foregroundColor(.green)
+                    if watts > 1 {
+                        Text(String(format: "· %.0fW Power", watts))
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.75))
+                    }
+                    Spacer()
+                    Text("\(pct)%")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundColor(.white)
+                }
+                hudLiquidBar(progress: Double(pct) / 100.0, gradient: [.green, .mint])
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 5)
+        case .batteryUnplugged(let pct):
+            VStack(spacing: 4) {
+                HStack {
+                    Text("On Battery Power")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.88))
+                    Spacer()
+                    Text("\(pct)%")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.8))
+                }
+                hudLiquidBar(progress: Double(pct) / 100.0, gradient: [.white.opacity(0.65), .white])
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 5)
+        case .batteryLow(let pct):
+            VStack(spacing: 4) {
+                HStack {
+                    Text("Low Battery — Plug in soon")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(.red)
+                    Spacer()
+                    Text("\(pct)%")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundColor(.red)
+                }
+                hudLiquidBar(progress: Double(pct) / 100.0, gradient: [.red, .orange])
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 5)
+        case .timerCompleted(let title, let subtitle, let color):
+            VStack(spacing: 2) {
+                Text(title)
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .foregroundColor(color)
+                Text(subtitle)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundColor(.white.opacity(0.8))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 5)
+        }
+    }
+
+    private func hudLiquidSlider(label: String, progress: Double, gradient: [Color]) -> some View {
+        VStack(spacing: 4) {
+            HStack {
+                Text(label)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.72))
+                Spacer()
+                Text("\(Int(round(progress * 100)))%")
+                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.9))
+            }
+            hudLiquidBar(progress: progress, gradient: gradient)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
+    }
+
+    private func hudLiquidBar(progress: Double, gradient: [Color]) -> some View {
+        GeometryReader { geo in
+            let clamped = max(0, min(1, progress))
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.white.opacity(0.15))
+                Capsule()
+                    .fill(LinearGradient(colors: gradient, startPoint: .leading, endPoint: .trailing))
+                    .frame(width: max(clamped > 0 ? 8 : 0, geo.size.width * CGFloat(clamped)))
+                    .shadow(color: (gradient.first ?? .white).opacity(0.5), radius: 5)
+                    .animation(.spring(response: 0.22, dampingFraction: 0.8), value: clamped)
+            }
+        }
+        .frame(height: 6)
+    }
+
+    // MARK: - Always-On Live Lyrics Strip
+
+    private var liveLyricsStrip: some View {
+        VStack(spacing: 2) {
+            liveLyricPrimaryRow
+
+            if state.liveLyricsStyle == .twoLineKaraoke {
+                liveLyricSecondaryRow
+            }
+
+            compactProgressBar
+                .padding(.horizontal, 18)
+                .padding(.top, 2)
+                .padding(.bottom, 4)
+        }
+        .padding(.horizontal, 10)
     }
 
     @ViewBuilder
@@ -167,6 +446,62 @@ struct CompactNotchView: View {
             }
         }
         .frame(height: 2.2)
+    }
+
+    // MARK: - Live Activity Timer & Pinned Event Strips
+
+    private func compactTimerStrip(_ timer: FocusTimer) -> some View {
+        VStack(spacing: 3) {
+            HStack(spacing: 6) {
+                Image(systemName: timer.isPomodoro ? "flame.fill" : "timer")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundColor(timer.color.color)
+                Text(timer.label)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white.opacity(0.9))
+                    .lineLimit(1)
+                Spacer()
+                if timerService.runningTimers.count > 1 {
+                    Text("+\(timerService.runningTimers.count - 1)")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(.white.opacity(0.5))
+                }
+            }
+            .padding(.horizontal, 18)
+
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.14))
+                    Capsule()
+                        .fill(timer.color.color)
+                        .frame(width: max(6, geo.size.width * CGFloat(1.0 - timer.progress)))
+                        .shadow(color: timer.color.color.opacity(0.6), radius: 3)
+                        .animation(.linear(duration: 0.45), value: timer.progress)
+                }
+            }
+            .frame(height: 2.5)
+            .padding(.horizontal, 18)
+            .padding(.bottom, 4)
+        }
+    }
+
+    private func compactEventStrip(_ event: CountdownEvent) -> some View {
+        HStack(spacing: 6) {
+            Text(event.emoji)
+                .font(.system(size: 11))
+            Text(event.title)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundColor(.white.opacity(0.88))
+                .lineLimit(1)
+            Text("·")
+                .foregroundColor(.white.opacity(0.35))
+            Text(event.daysLabel)
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundColor(event.color.color)
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 5)
+        .frame(height: 22)
     }
 
     private var activeDisplayLine: String {
