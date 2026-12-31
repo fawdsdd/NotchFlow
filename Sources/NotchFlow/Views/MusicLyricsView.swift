@@ -39,11 +39,22 @@ struct MusicLyricsView: View {
                     playerColumn
                         .frame(width: 248)
 
-                    // Subtle vertical divider
+                    // Fading prismatic optical filament divider
                     Rectangle()
-                        .fill(Color.white.opacity(0.10))
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    .clear,
+                                    Color(red: 0.62, green: 0.89, blue: 1.0).opacity(0.24),
+                                    Color.white.opacity(0.14),
+                                    .clear
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
                         .frame(width: 1)
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 8)
 
                     // Right column: Real-time synced karaoke lyrics
                     lyricsColumn
@@ -486,24 +497,50 @@ struct MusicLyricsView: View {
                             .resizable()
                             .aspectRatio(contentMode: .fill)
                             .frame(width: 68, height: 68)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .strokeBorder(
+                                        LinearGradient(
+                                            colors: [
+                                                Color(red: 0.78, green: 0.94, blue: 1.0).opacity(0.48),
+                                                Color.white.opacity(0.12),
+                                                accent.opacity(0.35)
+                                            ],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        ),
+                                        lineWidth: 1.0
+                                    )
+                            )
                             .shadow(color: accent.opacity(music.track.isPlaying ? 0.45 : 0.16), radius: 12, x: 0, y: 4)
                             .scaleEffect(music.track.isPlaying ? 1.0 : 0.94)
                             .animation(.spring(response: 0.38, dampingFraction: 0.74), value: music.track.isPlaying)
                     } else {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
                             .fill(
                                 LinearGradient(
-                                    colors: [accent.opacity(0.45), Color.purple.opacity(0.35)],
+                                    colors: [accent.opacity(0.38), Color(red: 0.08, green: 0.12, blue: 0.24).opacity(0.85)],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
                             )
                             .frame(width: 68, height: 68)
                             .overlay(
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .strokeBorder(
+                                        LinearGradient(
+                                            colors: [Color(red: 0.74, green: 0.92, blue: 1.0).opacity(0.38), Color.white.opacity(0.08)],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        ),
+                                        lineWidth: 1.0
+                                    )
+                            )
+                            .overlay(
                                 Image(systemName: "music.note")
-                                    .font(.system(size: 26, weight: .semibold))
-                                    .foregroundColor(.white.opacity(0.85))
+                                    .font(.system(size: 25, weight: .semibold))
+                                    .foregroundColor(.white.opacity(0.88))
                             )
                     }
                 }
@@ -536,39 +573,57 @@ struct MusicLyricsView: View {
 
                     Text(music.track.artist)
                         .font(.system(size: 11.5, weight: .medium))
-                        .foregroundColor(.white.opacity(0.68))
+                        .foregroundColor(.white.opacity(0.72))
                         .lineLimit(1)
 
                     if !music.track.album.isEmpty {
                         Text(music.track.album)
                             .font(.system(size: 10.5))
-                            .foregroundColor(.white.opacity(0.42))
+                            .foregroundColor(Color(red: 0.72, green: 0.88, blue: 1.0).opacity(0.48))
                             .lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
             }
 
-            // Progress Scrubber
+            // Optical Laser Progress Scrubber with Luminous Playhead Orb
             VStack(spacing: 4) {
                 GeometryReader { geo in
                     let width = max(1, geo.size.width)
                     let duration = max(1, music.track.duration)
                     let current = isScrubbing ? scrubPosition : music.livePosition
                     let progress = max(0, min(1, current / duration))
+                    let fillW = max(5, width * progress)
 
                     ZStack(alignment: .leading) {
                         Capsule()
-                            .fill(Color.white.opacity(0.16))
-                            .frame(height: 5)
+                            .fill(Color(red: 0.02, green: 0.04, blue: 0.08).opacity(0.65))
+                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.6))
+                            .frame(height: isScrubbing ? 6.5 : 5)
 
                         Capsule()
-                            .fill(LinearGradient(colors: [accent, accent.opacity(0.8)], startPoint: .leading, endPoint: .trailing))
-                            .frame(width: width * progress, height: 5)
-                            .shadow(color: accent.opacity(0.5), radius: 4)
+                            .fill(
+                                LinearGradient(
+                                    colors: [accent, Color(red: 0.76, green: 0.94, blue: 1.0).opacity(0.95)],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .frame(width: fillW, height: isScrubbing ? 6.5 : 5)
+                            .shadow(color: accent.opacity(0.55), radius: 5)
+
+                        // Luminous specular playhead orb
+                        if music.track.hasTrack {
+                            Circle()
+                                .fill(Color.white)
+                                .frame(width: isScrubbing ? 11 : 8, height: isScrubbing ? 11 : 8)
+                                .shadow(color: accent.opacity(0.85), radius: isScrubbing ? 6 : 3)
+                                .offset(x: max(0, min(width - (isScrubbing ? 11 : 8), fillW - (isScrubbing ? 5.5 : 4))))
+                        }
                     }
                     .frame(height: 14)
                     .contentShape(Rectangle())
+                    .animation(NotchSpring.tactile, value: isScrubbing)
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { value in
@@ -597,48 +652,77 @@ struct MusicLyricsView: View {
                     Text(formatTime(music.track.duration))
                 }
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundColor(.white.opacity(0.48))
+                .foregroundColor(Color(red: 0.74, green: 0.88, blue: 1.0).opacity(0.52))
             }
 
-            // Playback Controls with tactile spring press & native symbol morph
-            HStack(spacing: 22) {
+            // Sculpted Titanium-Glass Playback Transport Dock
+            HStack {
                 Spacer()
-
-                Button(action: { music.previousTrack() }) {
-                    Image(systemName: "backward.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.9))
-                }
-                .buttonStyle(TactileSpringButtonStyle(scale: 0.86))
-
-                Button(action: {
-                    if music.track.hasTrack || music.isMusicRunning {
-                        music.togglePlayPause()
-                    } else {
-                        music.openAppleMusic()
+                HStack(spacing: 18) {
+                    Button(action: { music.previousTrack() }) {
+                        Image(systemName: "backward.fill")
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.88))
+                            .frame(width: 28, height: 28)
+                            .contentShape(Circle())
                     }
-                }) {
-                    ZStack {
-                        Circle()
-                            .fill(Color.white)
-                            .frame(width: 40, height: 40)
-                            .shadow(color: accent.opacity(0.35), radius: 8, y: 2)
-                        Image(systemName: music.track.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(.black)
-                            .offset(x: music.track.isPlaying ? 0 : 1)
-                            .contentTransition(.symbolEffect(.replace))
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.86))
+
+                    Button(action: {
+                        if music.track.hasTrack || music.isMusicRunning {
+                            music.togglePlayPause()
+                        } else {
+                            music.openAppleMusic()
+                        }
+                    }) {
+                        ZStack {
+                            Circle()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [.white, Color(red: 0.86, green: 0.94, blue: 1.0)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                                .frame(width: 38, height: 38)
+                                .shadow(color: accent.opacity(0.42), radius: 9, y: 2)
+                            Image(systemName: music.track.isPlaying ? "pause.fill" : "play.fill")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundColor(.black)
+                                .offset(x: music.track.isPlaying ? 0 : 1)
+                                .contentTransition(.symbolEffect(.replace))
+                        }
                     }
-                }
-                .buttonStyle(TactileSpringButtonStyle(scale: 0.88))
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.88))
 
-                Button(action: { music.nextTrack() }) {
-                    Image(systemName: "forward.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.9))
+                    Button(action: { music.nextTrack() }) {
+                        Image(systemName: "forward.fill")
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.88))
+                            .frame(width: 28, height: 28)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.86))
                 }
-                .buttonStyle(TactileSpringButtonStyle(scale: 0.86))
-
+                .padding(.horizontal, 14)
+                .padding(.vertical, 5)
+                .background(Color(red: 0.03, green: 0.045, blue: 0.085).opacity(0.58))
+                .overlay(
+                    Capsule()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    Color(red: 0.72, green: 0.92, blue: 1.0).opacity(0.28),
+                                    Color.white.opacity(0.08),
+                                    Color(red: 0.66, green: 0.54, blue: 1.0).opacity(0.18)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.85
+                        )
+                )
+                .clipShape(Capsule())
                 Spacer()
             }
 

@@ -1049,13 +1049,22 @@ private struct PomodoroRadialDial: View {
             )
 
             ZStack {
+                // Outer precision orbital telemetry hairline
+                Circle()
+                    .stroke(
+                        Color(red: 0.62, green: 0.88, blue: 1.0).opacity(isScrubbing ? 0.34 : 0.16),
+                        style: StrokeStyle(lineWidth: 0.8, dash: [2, 5])
+                    )
+                    .frame(width: ringDiameter + 16, height: ringDiameter + 16)
+                    .allowsHitTesting(false)
+
                 // Recessed Liquid Glass clock face disc
                 Circle()
                     .fill(
                         RadialGradient(
                             colors: [
-                                Color.white.opacity(0.055),
-                                Color.black.opacity(0.32)
+                                Color(red: 0.56, green: 0.86, blue: 1.0).opacity(0.055),
+                                Color(red: 0.02, green: 0.03, blue: 0.06).opacity(0.46)
                             ],
                             center: .center,
                             startRadius: 6,
@@ -1066,11 +1075,15 @@ private struct PomodoroRadialDial: View {
                         Circle()
                             .strokeBorder(
                                 LinearGradient(
-                                    colors: [Color.white.opacity(0.18), Color.white.opacity(0.04)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
+                                    colors: [
+                                        Color(red: 0.72, green: 0.92, blue: 1.0).opacity(0.26),
+                                        Color.white.opacity(0.05),
+                                        Color(red: 0.66, green: 0.54, blue: 1.0).opacity(0.14)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
                                 ),
-                                lineWidth: 0.75
+                                lineWidth: 0.8
                             )
                     )
                     .frame(width: ringDiameter - 14, height: ringDiameter - 14)

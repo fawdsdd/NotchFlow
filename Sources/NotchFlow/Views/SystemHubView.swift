@@ -37,7 +37,7 @@ struct SystemHubView: View {
                             HStack(spacing: 5) {
                                 Image(systemName: mode == .displays ? "display" : "gauge.with.dots.needle.67percent")
                                     .font(.system(size: 10, weight: .semibold))
-                                    .foregroundColor(isSelected ? .white : .white.opacity(0.55))
+                                    .foregroundColor(isSelected ? Color(red: 0.78, green: 0.94, blue: 1.0) : .white.opacity(0.55))
                                 Text(mode.rawValue)
                                     .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium, design: .rounded))
                             }
@@ -47,14 +47,23 @@ struct SystemHubView: View {
                             .background {
                                 if isSelected {
                                     Capsule()
-                                        .fill(Color.white.opacity(0.15))
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [
+                                                    Color(red: 0.68, green: 0.90, blue: 1.0).opacity(0.22),
+                                                    Color(red: 0.62, green: 0.50, blue: 1.0).opacity(0.16)
+                                                ],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            )
+                                        )
                                         .overlay(
                                             Capsule()
                                                 .strokeBorder(
                                                     LinearGradient(
-                                                        colors: [Color.white.opacity(0.32), Color.white.opacity(0.08)],
-                                                        startPoint: .top,
-                                                        endPoint: .bottom
+                                                        colors: [Color(red: 0.76, green: 0.94, blue: 1.0).opacity(0.54), Color(red: 0.68, green: 0.56, blue: 1.0).opacity(0.26)],
+                                                        startPoint: .topLeading,
+                                                        endPoint: .bottomTrailing
                                                     ),
                                                     lineWidth: 0.85
                                                 )
@@ -62,6 +71,7 @@ struct SystemHubView: View {
                                         .matchedGeometryEffect(id: "sysSubPill", in: modeNS)
                                 }
                             }
+                            .contentShape(Capsule())
                         }
                         .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
                     }
@@ -69,20 +79,13 @@ struct SystemHubView: View {
                 .padding(2.5)
                 .background(
                     ZStack {
-                        Capsule().fill(Color.black.opacity(0.32))
+                        Capsule().fill(Color(red: 0.02, green: 0.03, blue: 0.06).opacity(0.52))
                         Capsule().fill(.ultraThinMaterial)
                     }
                 )
                 .overlay(
                     Capsule()
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.18), Color.white.opacity(0.05)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            lineWidth: 0.8
-                        )
+                        .strokeBorder(Color(red: 0.70, green: 0.90, blue: 1.0).opacity(0.18), lineWidth: 0.75)
                 )
 
                 Spacer()
@@ -90,20 +93,27 @@ struct SystemHubView: View {
                 Button(action: { hud.isHardwareHUDEnabled.toggle() }) {
                     HStack(spacing: 5) {
                         Circle()
-                            .fill(hud.isHardwareHUDEnabled ? Color.white.opacity(0.92) : Color.white.opacity(0.35))
+                            .fill(hud.isHardwareHUDEnabled ? Color(red: 0.58, green: 0.90, blue: 1.0) : Color.white.opacity(0.35))
                             .frame(width: 5.5, height: 5.5)
+                            .shadow(color: hud.isHardwareHUDEnabled ? Color(red: 0.56, green: 0.88, blue: 1.0).opacity(0.85) : .clear, radius: 4)
                         Text(hud.isHardwareHUDEnabled ? "Key HUD On" : "Key HUD Off")
                             .font(.system(size: 10, weight: .semibold, design: .rounded))
                     }
                     .padding(.horizontal, 9.5)
                     .padding(.vertical, 4.5)
-                    .background(hud.isHardwareHUDEnabled ? Color.white.opacity(0.14) : Color.white.opacity(0.06))
+                    .background(hud.isHardwareHUDEnabled ? Color(red: 0.45, green: 0.84, blue: 1.0).opacity(0.14) : Color.white.opacity(0.06))
                     .overlay(
                         Capsule()
-                            .strokeBorder(Color.white.opacity(hud.isHardwareHUDEnabled ? 0.24 : 0.09), lineWidth: 0.75)
+                            .strokeBorder(
+                                hud.isHardwareHUDEnabled
+                                    ? Color(red: 0.68, green: 0.92, blue: 1.0).opacity(0.34)
+                                    : Color.white.opacity(0.09),
+                                lineWidth: 0.75
+                            )
                     )
-                    .foregroundColor(hud.isHardwareHUDEnabled ? .white.opacity(0.92) : .white.opacity(0.55))
+                    .foregroundColor(hud.isHardwareHUDEnabled ? .white.opacity(0.94) : .white.opacity(0.55))
                     .clipShape(Capsule())
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
                 .help("Show animated Dynamic Island HUD when pressing physical Volume or Brightness keys")
@@ -118,14 +128,14 @@ struct SystemHubView: View {
                         utilities: utilities,
                         onInternalAdjustment: { hud.suppressExternalHUD() }
                     )
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.98)), removal: .opacity))
+                    .transition(.liquidMorph)
                 } else {
                     LiveSystemStatsView(stats: stats, hud: hud)
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.98)), removal: .opacity))
+                        .transition(.liquidMorph)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: subMode)
+            .animation(NotchSpring.fluid, value: subMode)
         }
     }
 }
@@ -142,11 +152,12 @@ struct LiveSystemStatsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Label("CPU", systemImage: "cpu")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(.cyan)
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundColor(Color(red: 0.56, green: 0.88, blue: 1.0))
                         Spacer()
                         Text("\(Int(round(stats.cpuUsage * 100)))%")
                             .font(.system(size: 16, weight: .bold, design: .rounded))
+                            .monospacedDigit()
                             .foregroundColor(.white)
                             .contentTransition(.numericText())
                     }
@@ -154,9 +165,10 @@ struct LiveSystemStatsView: View {
                     SparklineBars(values: stats.cpuHistory, maxVal: 1.0, color: cpuColor)
                         .frame(height: 40)
 
-                    Text("Real-time load")
-                        .font(.system(size: 9.5))
-                        .foregroundColor(.white.opacity(0.45))
+                    Text("REAL-TIME LOAD")
+                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundColor(Color(red: 0.66, green: 0.88, blue: 1.0).opacity(0.48))
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity)
@@ -168,36 +180,40 @@ struct LiveSystemStatsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Label("Memory", systemImage: "memorychip")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(.purple)
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundColor(Color(red: 0.72, green: 0.60, blue: 1.0))
                         Spacer()
                         Text("\(Int(round(stats.ramUsage * 100)))%")
                             .font(.system(size: 16, weight: .bold, design: .rounded))
+                            .monospacedDigit()
                             .foregroundColor(.white)
                             .contentTransition(.numericText())
                     }
 
-                    // Liquid RAM bar
+                    // Futuristic Optical RAM Gauge
                     GeometryReader { geo in
+                        let fillW = max(12, geo.size.width * CGFloat(stats.ramUsage))
                         ZStack(alignment: .leading) {
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(Color.white.opacity(0.08))
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            Capsule()
+                                .fill(Color(red: 0.02, green: 0.035, blue: 0.07).opacity(0.68))
+                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.11), lineWidth: 0.65))
+                            Capsule()
                                 .fill(
                                     LinearGradient(
-                                        colors: [.purple, ramColor],
+                                        colors: [Color(red: 0.64, green: 0.48, blue: 1.0), ramColor, Color.white.opacity(0.92)],
                                         startPoint: .leading,
                                         endPoint: .trailing
                                     )
                                 )
-                                .frame(width: max(10, geo.size.width * CGFloat(stats.ramUsage)))
+                                .frame(width: fillW)
+                                .shadow(color: ramColor.opacity(0.45), radius: 5)
                                 .animation(.spring(response: 0.45, dampingFraction: 0.8), value: stats.ramUsage)
                         }
                     }
-                    .frame(height: 16)
-                    .padding(.vertical, 12)
+                    .frame(height: 12)
+                    .padding(.vertical, 14)
 
-                    Text(String(format: "%.1f / %.0f GB used", stats.ramUsedGB, stats.ramTotalGB))
+                    Text(String(format: "%.1f / %.0f GB USED", stats.ramUsedGB, stats.ramTotalGB))
                         .font(.system(size: 9.5, design: .monospaced))
                         .foregroundColor(.white.opacity(0.62))
                 }

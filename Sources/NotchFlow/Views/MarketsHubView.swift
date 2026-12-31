@@ -469,6 +469,16 @@ private struct MarketSparkline: View {
                 line.addLine(to: last)
             }
 
+            // Subtle dashed telemetry reference baseline
+            var baseline = Path()
+            baseline.move(to: CGPoint(x: 0, y: size.height * 0.5))
+            baseline.addLine(to: CGPoint(x: size.width, y: size.height * 0.5))
+            context.stroke(
+                baseline,
+                with: .color(Color.white.opacity(0.08)),
+                style: StrokeStyle(lineWidth: 0.6, dash: [2, 3])
+            )
+
             var area = line
             if let last = points.last, let first = points.first {
                 area.addLine(to: CGPoint(x: last.x, y: size.height))
@@ -479,16 +489,24 @@ private struct MarketSparkline: View {
             context.fill(
                 area,
                 with: .linearGradient(
-                    Gradient(colors: [color.opacity(0.24), color.opacity(0.0)]),
+                    Gradient(colors: [color.opacity(0.28), color.opacity(0.0)]),
                     startPoint: CGPoint(x: 0, y: 0),
                     endPoint: CGPoint(x: 0, y: size.height)
                 )
             )
             context.stroke(
                 line,
-                with: .color(color.opacity(0.92)),
-                style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
+                with: .color(color.opacity(0.95)),
+                style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)
             )
+
+            // Glowing live quote beacon at the rightmost price coordinate
+            if let tip = points.last {
+                let haloRect = CGRect(x: tip.x - 4.0, y: tip.y - 4.0, width: 8.0, height: 8.0)
+                context.fill(Path(ellipseIn: haloRect), with: .color(color.opacity(0.32)))
+                let coreRect = CGRect(x: tip.x - 1.8, y: tip.y - 1.8, width: 3.6, height: 3.6)
+                context.fill(Path(ellipseIn: coreRect), with: .color(.white))
+            }
         }
     }
 }

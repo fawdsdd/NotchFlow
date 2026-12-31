@@ -83,14 +83,14 @@ struct NotchContainerView: View {
                     VibrantGlassBackdrop(material: .hudWindow, blendingMode: .behindWindow)
                         .opacity(state.isExpanded ? 1.0 : 0.0)
 
-                    // Pure pitch-black physical camera notch fusion -> smoked Liquid Glass below
+                    // Pure pitch-black physical camera notch fusion -> deep obsidian-sapphire optical chamber
                     LinearGradient(
                         stops: state.isExpanded
                             ? [
                                 .init(color: Color.black, location: 0.0),
-                                .init(color: Color.black.opacity(0.95), location: 0.11),
-                                .init(color: Color.black.opacity(0.76), location: 0.40),
-                                .init(color: Color.black.opacity(0.70), location: 1.0)
+                                .init(color: Color(red: 0.015, green: 0.022, blue: 0.045).opacity(0.96), location: 0.12),
+                                .init(color: Color(red: 0.020, green: 0.032, blue: 0.068).opacity(0.80), location: 0.45),
+                                .init(color: Color(red: 0.015, green: 0.024, blue: 0.052).opacity(0.74), location: 1.0)
                             ]
                             : [
                                 .init(color: Color.black, location: 0.0),
@@ -106,37 +106,63 @@ struct NotchContainerView: View {
                             secondaryColor: secondaryAmbientAccent,
                             isActive: state.isExpanded
                         )
-                        .opacity(expandedContentRevealed ? 0.72 : 0.0)
+                        .opacity(expandedContentRevealed ? 0.78 : 0.0)
                         .animation(.easeOut(duration: 0.22), value: expandedContentRevealed)
 
-                        // Subtle high-tech architectural micro-dot matrix
+                        // Futuristic architectural crosshair reticle matrix
                         TechMicroGridOverlay()
                             .opacity(expandedContentRevealed ? 1.0 : 0.0)
                             .animation(.easeOut(duration: 0.24), value: expandedContentRevealed)
+
+                        // Subtle spatial corner telemetry L-brackets
+                        SpatialCornerReticles(
+                            accentColor: Color(red: 0.60, green: 0.88, blue: 1.0),
+                            opacity: 0.24
+                        )
+                        .opacity(expandedContentRevealed ? 1.0 : 0.0)
+                        .animation(.easeOut(duration: 0.26), value: expandedContentRevealed)
                     } else if state.isDragTargeted || state.shouldShowExternalAudioBar {
                         RadialGradient(
-                            colors: [dynamicAccent.opacity(0.10), .clear],
+                            colors: [dynamicAccent.opacity(0.12), .clear],
                             center: .bottom,
                             startRadius: 4,
                             endRadius: 140
                         )
                     }
 
-                    // High-tech single-pass Liquid Glass horizon light sweep on expansion
+                    // Precision single-pass optical horizon scanline + prismatic refraction sweep
                     if expansionSweepOpacity > 0.01 && !reduceMotion {
                         GeometryReader { geo in
-                            LinearGradient(
-                                stops: [
-                                    .init(color: .clear, location: 0.0),
-                                    .init(color: Color(red: 0.56, green: 0.85, blue: 1.0).opacity(0.14 * expansionSweepOpacity), location: 0.35),
-                                    .init(color: Color.white.opacity(0.24 * expansionSweepOpacity), location: 0.50),
-                                    .init(color: Color(red: 0.56, green: 0.85, blue: 1.0).opacity(0.10 * expansionSweepOpacity), location: 0.65),
-                                    .init(color: .clear, location: 1.0)
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                            .frame(height: 84)
+                            VStack(spacing: 0) {
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: .clear, location: 0.0),
+                                        .init(color: Color(red: 0.48, green: 0.84, blue: 1.0).opacity(0.16 * expansionSweepOpacity), location: 0.42),
+                                        .init(color: Color(red: 0.68, green: 0.56, blue: 1.0).opacity(0.12 * expansionSweepOpacity), location: 0.78),
+                                        .init(color: Color.white.opacity(0.30 * expansionSweepOpacity), location: 1.0)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                                .frame(height: 68)
+
+                                // Crisp 1pt optical laser scanline leading edge
+                                Rectangle()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [
+                                                .clear,
+                                                Color(red: 0.56, green: 0.88, blue: 1.0).opacity(0.58 * expansionSweepOpacity),
+                                                Color.white.opacity(0.82 * expansionSweepOpacity),
+                                                Color(red: 0.56, green: 0.88, blue: 1.0).opacity(0.58 * expansionSweepOpacity),
+                                                .clear
+                                            ],
+                                            startPoint: .leading,
+                                            endPoint: .trailing
+                                        )
+                                    )
+                                    .frame(height: 1.2)
+                            }
                             .offset(y: expansionSweepProgress * geo.size.height)
                         }
                         .allowsHitTesting(false)

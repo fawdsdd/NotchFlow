@@ -30,33 +30,60 @@ struct ScreenTimeView: View {
             // Left visual column: Donut (Daily) or 7-Day Bar Chart (Weekly)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
-                    // Daily / Weekly pill
+                    // Daily / Weekly prismatic pill
                     HStack(spacing: 2) {
                         ForEach(ScreenTimePeriod.allCases) { item in
+                            let isSelected = (period == item)
                             Button(action: {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                withAnimation(NotchSpring.snappy) {
                                     period = item
                                 }
                             }) {
                                 Text(item.rawValue)
-                                    .font(.system(size: 10.5, weight: period == item ? .semibold : .medium))
-                                    .foregroundColor(period == item ? .white : .white.opacity(0.55))
+                                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium, design: .rounded))
+                                    .foregroundColor(isSelected ? .white : .white.opacity(0.56))
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 4)
                                     .background {
-                                        if period == item {
+                                        if isSelected {
                                             Capsule()
-                                                .fill(Color.emeraldAccent.opacity(0.32))
-                                                .overlay(Capsule().strokeBorder(Color.emeraldAccent.opacity(0.6), lineWidth: 0.8))
+                                                .fill(
+                                                    LinearGradient(
+                                                        colors: [
+                                                            Color(red: 0.68, green: 0.90, blue: 1.0).opacity(0.22),
+                                                            Color(red: 0.62, green: 0.50, blue: 1.0).opacity(0.16)
+                                                        ],
+                                                        startPoint: .topLeading,
+                                                        endPoint: .bottomTrailing
+                                                    )
+                                                )
+                                                .overlay(
+                                                    Capsule()
+                                                        .strokeBorder(
+                                                            LinearGradient(
+                                                                colors: [Color(red: 0.76, green: 0.94, blue: 1.0).opacity(0.54), Color(red: 0.68, green: 0.56, blue: 1.0).opacity(0.26)],
+                                                                startPoint: .topLeading,
+                                                                endPoint: .bottomTrailing
+                                                            ),
+                                                            lineWidth: 0.85
+                                                        )
+                                                )
                                                 .matchedGeometryEffect(id: "periodPill", in: periodNS)
                                         }
                                     }
+                                    .contentShape(Capsule())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
                         }
                     }
-                    .padding(2)
-                    .background(Color.white.opacity(0.06))
+                    .padding(2.5)
+                    .background(
+                        ZStack {
+                            Capsule().fill(Color(red: 0.02, green: 0.03, blue: 0.06).opacity(0.52))
+                            Capsule().fill(.ultraThinMaterial)
+                        }
+                    )
+                    .overlay(Capsule().strokeBorder(Color(red: 0.70, green: 0.90, blue: 1.0).opacity(0.18), lineWidth: 0.75))
                     .clipShape(Capsule())
 
                     Spacer()
@@ -68,17 +95,18 @@ struct ScreenTimeView: View {
                             .frame(width: 6, height: 6)
                             .shadow(color: screenTime.activeAppCategory.color, radius: 4)
                         Text(screenTime.activeAppName)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundColor(.white.opacity(0.7))
+                            .font(.system(size: 10, weight: .medium, design: .rounded))
+                            .foregroundColor(.white.opacity(0.76))
                             .lineLimit(1)
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.white.opacity(0.06))
+                    .padding(.horizontal, 8.5)
+                    .padding(.vertical, 3.5)
+                    .background(Color(red: 0.025, green: 0.04, blue: 0.075).opacity(0.54))
+                    .overlay(Capsule().strokeBorder(Color(red: 0.70, green: 0.90, blue: 1.0).opacity(0.18), lineWidth: 0.7))
                     .clipShape(Capsule())
                 }
 
-                // Liquid Glass Chart Chamber
+                // Spatial Obsidian Chart Chamber
                 ZStack {
                     if isWeekly {
                         WeeklyBarChartView(
@@ -97,44 +125,55 @@ struct ScreenTimeView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .liquidGlassSurface(cornerRadius: 14, tint: .emeraldAccent, tintOpacity: 0.07)
+                .liquidGlassSurface(cornerRadius: 15, tint: .cyan, tintOpacity: 0.05)
                 .animation(NotchSpring.fluid, value: isWeekly)
             }
             .frame(width: 248)
 
+            // Fading prismatic optical filament divider
             Rectangle()
-                .fill(Color.white.opacity(0.10))
+                .fill(
+                    LinearGradient(
+                        colors: [.clear, Color(red: 0.62, green: 0.89, blue: 1.0).opacity(0.24), Color.white.opacity(0.14), .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
                 .frame(width: 1)
-                .padding(.vertical, 6)
+                .padding(.vertical, 8)
 
             // Right column: Breakdown by App or Category
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     HStack(spacing: 2) {
                         ForEach(ScreenTimeGrouping.allCases) { item in
+                            let isSelected = (grouping == item)
                             Button(action: {
                                 withAnimation(NotchSpring.snappy) {
                                     grouping = item
                                 }
                             }) {
                                 Text(item.rawValue)
-                                    .font(.system(size: 10.5, weight: grouping == item ? .semibold : .medium))
-                                    .foregroundColor(grouping == item ? .white : .white.opacity(0.58))
+                                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium, design: .rounded))
+                                    .foregroundColor(isSelected ? .white : .white.opacity(0.58))
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 4)
                                     .background {
-                                        if grouping == item {
+                                        if isSelected {
                                             Capsule()
-                                                .fill(Color.white.opacity(0.18))
+                                                .fill(Color.white.opacity(0.16))
+                                                .overlay(Capsule().strokeBorder(Color(red: 0.74, green: 0.92, blue: 1.0).opacity(0.32), lineWidth: 0.75))
                                                 .matchedGeometryEffect(id: "groupPill", in: groupNS)
                                         }
                                     }
+                                    .contentShape(Capsule())
                             }
                             .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
                         }
                     }
-                    .padding(2)
-                    .background(Color.white.opacity(0.06))
+                    .padding(2.5)
+                    .background(Color(red: 0.02, green: 0.03, blue: 0.06).opacity(0.52))
+                    .overlay(Capsule().strokeBorder(Color(red: 0.70, green: 0.90, blue: 1.0).opacity(0.18), lineWidth: 0.75))
                     .clipShape(Capsule())
 
                     Spacer()
@@ -142,28 +181,33 @@ struct ScreenTimeView: View {
                     if !isWeekly && total > 0 {
                         Button(action: { screenTime.resetToday() }) {
                             Text("Reset Today")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(.white.opacity(0.45))
+                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .foregroundColor(.white.opacity(0.48))
                         }
                         .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
                     }
                 }
 
                 if (grouping == .byApp && apps.isEmpty) || (grouping == .byCategory && categories.isEmpty) {
-                    VStack(spacing: 6) {
-                        Image(systemName: "chart.pie.fill")
-                            .font(.system(size: 24))
-                            .foregroundColor(.white.opacity(0.3))
+                    VStack(spacing: 8) {
+                        ZStack {
+                            Circle()
+                                .stroke(Color(red: 0.62, green: 0.88, blue: 1.0).opacity(0.24), style: StrokeStyle(lineWidth: 0.9, dash: [3, 4]))
+                                .frame(width: 48, height: 48)
+                            Image(systemName: "chart.pie.fill")
+                                .font(.system(size: 18))
+                                .foregroundColor(Color(red: 0.68, green: 0.90, blue: 1.0).opacity(0.70))
+                        }
                         Text("Tracking your day…")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.75))
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundColor(.white.opacity(0.84))
                         Text("Use your Mac normally and your app & category breakdown appears here live.")
                             .font(.system(size: 10.5))
-                            .foregroundColor(.white.opacity(0.45))
+                            .foregroundColor(.white.opacity(0.46))
                             .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .liquidGlassSurface(cornerRadius: 12, tint: .emeraldAccent, tintOpacity: 0.05)
+                    .liquidGlassSurface(cornerRadius: 13, tint: .cyan, tintOpacity: 0.04)
                 } else {
                     ScrollView(.vertical, showsIndicators: false) {
                         LazyVStack(spacing: 7) {
@@ -201,34 +245,50 @@ private struct CategoryDonutChartView: View {
     let totalSeconds: TimeInterval
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 9) {
             ZStack {
+                // Futuristic outer orbital telemetry ring
                 Circle()
-                    .stroke(Color.white.opacity(0.08), lineWidth: 14)
+                    .stroke(
+                        Color(red: 0.62, green: 0.88, blue: 1.0).opacity(0.20),
+                        style: StrokeStyle(lineWidth: 0.8, dash: [2, 5])
+                    )
+                    .frame(width: 146, height: 146)
+
+                // Recessed obsidian dial face
+                Circle()
+                    .fill(Color(red: 0.02, green: 0.03, blue: 0.06).opacity(0.50))
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.08), lineWidth: 0.7))
+                    .frame(width: 108, height: 108)
+
+                Circle()
+                    .stroke(Color.white.opacity(0.08), lineWidth: 13)
 
                 ForEach(Array(slices.enumerated()), id: \.offset) { _, slice in
                     Circle()
                         .trim(from: slice.start, to: max(slice.start, slice.end - 0.012))
                         .stroke(
                             slice.color,
-                            style: StrokeStyle(lineWidth: 14, lineCap: .round)
+                            style: StrokeStyle(lineWidth: 13, lineCap: .round)
                         )
                         .rotationEffect(.degrees(-90))
-                        .shadow(color: slice.color.opacity(0.4), radius: 4)
+                        .shadow(color: slice.color.opacity(0.45), radius: 5)
                         .animation(.spring(response: 0.5, dampingFraction: 0.8), value: slice.end)
                 }
 
                 VStack(spacing: 2) {
                     Text(ScreenTimeService.formatDuration(totalSeconds))
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .font(.system(size: 16.5, weight: .bold, design: .rounded))
+                        .monospacedDigit()
                         .foregroundColor(.white)
                         .contentTransition(.numericText())
-                    Text("Today")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(.white.opacity(0.5))
+                    Text("TODAY")
+                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .tracking(1.0)
+                        .foregroundColor(Color(red: 0.66, green: 0.88, blue: 1.0).opacity(0.58))
                 }
             }
-            .frame(width: 128, height: 128)
+            .frame(width: 130, height: 130)
 
             // Compact top-3 category legend
             HStack(spacing: 10) {

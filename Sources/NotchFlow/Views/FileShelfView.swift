@@ -26,53 +26,79 @@ struct FileShelfView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            // Top bar with animated Shelf / Convert segmented switcher
+            // Top bar with futuristic prismatic Shelf / Convert switcher
             HStack(spacing: 10) {
                 HStack(spacing: 2) {
                     ForEach(FilesSubMode.allCases) { mode in
+                        let isSelected = (subMode == mode)
                         Button(action: {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            withAnimation(NotchSpring.snappy) {
                                 subMode = mode
                             }
                         }) {
                             HStack(spacing: 5) {
                                 Image(systemName: mode == .shelf ? "tray.and.arrow.down.fill" : "wand.and.stars")
-                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundColor(isSelected ? Color(red: 0.78, green: 0.94, blue: 1.0) : .white.opacity(0.56))
                                 Text(mode.rawValue)
-                                    .font(.system(size: 11, weight: subMode == mode ? .semibold : .medium))
+                                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium, design: .rounded))
                                 if mode == .shelf && !shelf.items.isEmpty {
                                     Text("\(shelf.items.count)")
-                                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                                        .foregroundColor(.cyan)
+                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                        .foregroundColor(Color(red: 0.56, green: 0.88, blue: 1.0))
                                 }
                                 if mode == .convert && !converter.queuedURLs.isEmpty {
                                     Text("\(converter.queuedURLs.count)")
-                                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                                        .foregroundColor(.pink)
+                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                        .foregroundColor(Color(red: 1.0, green: 0.52, blue: 0.74))
                                 }
                             }
                             .padding(.horizontal, 11)
                             .padding(.vertical, 4.5)
-                            .foregroundColor(subMode == mode ? .white : .white.opacity(0.58))
+                            .foregroundColor(isSelected ? .white : .white.opacity(0.58))
                             .background {
-                                if subMode == mode {
+                                if isSelected {
                                     Capsule()
-                                        .fill(mode == .shelf ? Color.cyan.opacity(0.28) : Color.pink.opacity(0.28))
-                                        .overlay(
-                                            Capsule().strokeBorder(
-                                                mode == .shelf ? Color.cyan.opacity(0.6) : Color.pink.opacity(0.6),
-                                                lineWidth: 0.8
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [
+                                                    Color(red: 0.68, green: 0.90, blue: 1.0).opacity(0.22),
+                                                    Color(red: 0.62, green: 0.50, blue: 1.0).opacity(0.16)
+                                                ],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
                                             )
+                                        )
+                                        .overlay(
+                                            Capsule()
+                                                .strokeBorder(
+                                                    LinearGradient(
+                                                        colors: [Color(red: 0.76, green: 0.94, blue: 1.0).opacity(0.54), Color(red: 0.68, green: 0.56, blue: 1.0).opacity(0.26)],
+                                                        startPoint: .topLeading,
+                                                        endPoint: .bottomTrailing
+                                                    ),
+                                                    lineWidth: 0.85
+                                                )
                                         )
                                         .matchedGeometryEffect(id: "filesModePill", in: modeNS)
                                 }
                             }
+                            .contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
                     }
                 }
-                .padding(2)
-                .background(Color.white.opacity(0.06))
+                .padding(2.5)
+                .background(
+                    ZStack {
+                        Capsule().fill(Color(red: 0.02, green: 0.03, blue: 0.06).opacity(0.52))
+                        Capsule().fill(.ultraThinMaterial)
+                    }
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(Color(red: 0.70, green: 0.90, blue: 1.0).opacity(0.18), lineWidth: 0.75)
+                )
                 .clipShape(Capsule())
 
                 Spacer()
@@ -80,50 +106,58 @@ struct FileShelfView: View {
                 if subMode == .shelf {
                     Button(action: pickFilesForShelf) {
                         Label("Add Files", systemImage: "plus")
-                            .font(.system(size: 11, weight: .semibold))
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(Color.white.opacity(0.12))
+                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4.5)
+                            .background(Color.white.opacity(0.10))
+                            .overlay(Capsule().strokeBorder(Color(red: 0.72, green: 0.92, blue: 1.0).opacity(0.24), lineWidth: 0.75))
                             .foregroundColor(.white)
                             .clipShape(Capsule())
+                            .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
 
                     if !shelf.items.isEmpty {
                         Button(action: { shelf.clearAll() }) {
                             Text("Clear All")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(.red.opacity(0.85))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(Color.red.opacity(0.14))
+                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .foregroundColor(Color(red: 1.0, green: 0.48, blue: 0.52))
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4.5)
+                                .background(Color(red: 1.0, green: 0.36, blue: 0.44).opacity(0.14))
+                                .overlay(Capsule().strokeBorder(Color(red: 1.0, green: 0.45, blue: 0.50).opacity(0.28), lineWidth: 0.7))
                                 .clipShape(Capsule())
+                                .contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.94))
                     }
                 } else {
                     Button(action: pickFilesForConvert) {
                         Label("Pick Images / PDFs", systemImage: "plus")
-                            .font(.system(size: 11, weight: .semibold))
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(Color.white.opacity(0.12))
+                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4.5)
+                            .background(Color.white.opacity(0.10))
+                            .overlay(Capsule().strokeBorder(Color(red: 0.72, green: 0.92, blue: 1.0).opacity(0.24), lineWidth: 0.75))
                             .foregroundColor(.white)
                             .clipShape(Capsule())
+                            .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
 
                     if !converter.queuedURLs.isEmpty {
                         Button(action: { converter.clearQueue() }) {
                             Text("Clear")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(.red.opacity(0.85))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(Color.red.opacity(0.14))
+                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .foregroundColor(Color(red: 1.0, green: 0.48, blue: 0.52))
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4.5)
+                                .background(Color(red: 1.0, green: 0.36, blue: 0.44).opacity(0.14))
+                                .overlay(Capsule().strokeBorder(Color(red: 1.0, green: 0.45, blue: 0.50).opacity(0.28), lineWidth: 0.7))
                                 .clipShape(Capsule())
+                                .contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.94))
                     }
                 }
             }
@@ -132,13 +166,13 @@ struct FileShelfView: View {
             Group {
                 if subMode == .shelf {
                     shelfBody
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.98)), removal: .opacity))
+                        .transition(.liquidMorph)
                 } else {
                     converterBody
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.98)), removal: .opacity))
+                        .transition(.liquidMorph)
                 }
             }
-            .animation(.spring(response: 0.32, dampingFraction: 0.84), value: subMode)
+            .animation(NotchSpring.fluid, value: subMode)
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
@@ -149,29 +183,40 @@ struct FileShelfView: View {
 
     private var shelfBody: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(isDropTargeted ? Color.cyan.opacity(0.14) : Color.white.opacity(0.05))
+            RoundedRectangle(cornerRadius: 17, style: .continuous)
+                .fill(isDropTargeted ? Color(red: 0.38, green: 0.82, blue: 1.0).opacity(0.14) : Color(red: 0.025, green: 0.038, blue: 0.072).opacity(0.46))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: 17, style: .continuous)
                         .strokeBorder(
-                            isDropTargeted ? Color.cyan : Color.white.opacity(0.12),
-                            style: StrokeStyle(lineWidth: isDropTargeted ? 1.8 : 1, dash: shelf.items.isEmpty ? [6, 5] : [])
+                            isDropTargeted
+                                ? Color(red: 0.56, green: 0.90, blue: 1.0)
+                                : Color(red: 0.70, green: 0.90, blue: 1.0).opacity(shelf.items.isEmpty ? 0.24 : 0.14),
+                            style: StrokeStyle(lineWidth: isDropTargeted ? 1.8 : 1.0, dash: shelf.items.isEmpty ? [6, 5] : [])
                         )
                 )
 
             if shelf.items.isEmpty {
                 VStack(spacing: 8) {
-                    Image(systemName: isDropTargeted ? "arrow.down.circle.fill" : "doc.on.doc.fill")
-                        .font(.system(size: 28))
-                        .foregroundColor(isDropTargeted ? .cyan : .white.opacity(0.35))
-                        .scaleEffect(isDropTargeted ? 1.12 : 1.0)
-                        .animation(.spring(response: 0.25, dampingFraction: 0.7), value: isDropTargeted)
+                    ZStack {
+                        Circle()
+                            .stroke(Color(red: 0.58, green: 0.88, blue: 1.0).opacity(isDropTargeted ? 0.65 : 0.24), style: StrokeStyle(lineWidth: 1.0, dash: [3, 4]))
+                            .frame(width: 56, height: 56)
+                        Circle()
+                            .fill(Color.white.opacity(0.06))
+                            .overlay(Circle().strokeBorder(Color(red: 0.74, green: 0.92, blue: 1.0).opacity(0.28), lineWidth: 0.85))
+                            .frame(width: 42, height: 42)
+                        Image(systemName: isDropTargeted ? "arrow.down.circle.fill" : "doc.on.doc.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(isDropTargeted ? Color(red: 0.56, green: 0.90, blue: 1.0) : Color(red: 0.72, green: 0.90, blue: 1.0).opacity(0.76))
+                    }
+                    .scaleEffect(isDropTargeted ? 1.12 : 1.0)
+                    .animation(NotchSpring.tactile, value: isDropTargeted)
                     Text(isDropTargeted ? "Release to stash in NotchFlow" : "Drag & drop files, screenshots, or text onto the notch")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.84))
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundColor(.white.opacity(0.88))
                     Text("Hold files temporarily while switching apps, AirDrop them, or send images/PDFs to Convert.")
                         .font(.system(size: 10.5))
-                        .foregroundColor(.white.opacity(0.45))
+                        .foregroundColor(.white.opacity(0.48))
                 }
                 .padding(16)
             } else {
@@ -183,7 +228,7 @@ struct FileShelfView: View {
                                 shelf: shelf,
                                 onSendToConverter: { url in
                                     converter.enqueue([url])
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
+                                    withAnimation(NotchSpring.snappy) {
                                         subMode = .convert
                                     }
                                 }
@@ -207,27 +252,38 @@ struct FileShelfView: View {
             // Left: Dropzone & Queued Files
             VStack(spacing: 8) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .fill(isConvertDropTargeted ? Color.pink.opacity(0.16) : Color.white.opacity(0.05))
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(isConvertDropTargeted ? Color(red: 1.0, green: 0.45, blue: 0.68).opacity(0.16) : Color(red: 0.025, green: 0.038, blue: 0.072).opacity(0.46))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
                                 .strokeBorder(
-                                    isConvertDropTargeted ? Color.pink : Color.white.opacity(0.14),
-                                    style: StrokeStyle(lineWidth: isConvertDropTargeted ? 1.8 : 1, dash: converter.queuedURLs.isEmpty ? [6, 5] : [])
+                                    isConvertDropTargeted
+                                        ? Color(red: 1.0, green: 0.50, blue: 0.72)
+                                        : Color(red: 0.70, green: 0.90, blue: 1.0).opacity(converter.queuedURLs.isEmpty ? 0.24 : 0.14),
+                                    style: StrokeStyle(lineWidth: isConvertDropTargeted ? 1.8 : 1.0, dash: converter.queuedURLs.isEmpty ? [6, 5] : [])
                                 )
                         )
 
                     if converter.queuedURLs.isEmpty {
-                        VStack(spacing: 7) {
-                            Image(systemName: isConvertDropTargeted ? "sparkles" : "photo.on.rectangle.angled")
-                                .font(.system(size: 26))
-                                .foregroundColor(isConvertDropTargeted ? .pink : .white.opacity(0.38))
+                        VStack(spacing: 8) {
+                            ZStack {
+                                Circle()
+                                    .stroke(Color(red: 0.72, green: 0.64, blue: 1.0).opacity(0.26), style: StrokeStyle(lineWidth: 0.9, dash: [3, 4]))
+                                    .frame(width: 50, height: 50)
+                                Circle()
+                                    .fill(Color.white.opacity(0.06))
+                                    .overlay(Circle().strokeBorder(Color(red: 0.78, green: 0.92, blue: 1.0).opacity(0.24), lineWidth: 0.8))
+                                    .frame(width: 38, height: 38)
+                                Image(systemName: isConvertDropTargeted ? "sparkles" : "photo.on.rectangle.angled")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundColor(isConvertDropTargeted ? .pink : Color(red: 0.76, green: 0.88, blue: 1.0).opacity(0.76))
+                            }
                             Text("Drop images or PDFs here")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(.white.opacity(0.84))
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundColor(.white.opacity(0.88))
                             Text("Convert between JPG, PNG, HEIC & PDF.\nOutputs land right in Downloads.")
                                 .font(.system(size: 10))
-                                .foregroundColor(.white.opacity(0.45))
+                                .foregroundColor(.white.opacity(0.48))
                                 .multilineTextAlignment(.center)
                         }
                         .padding(12)

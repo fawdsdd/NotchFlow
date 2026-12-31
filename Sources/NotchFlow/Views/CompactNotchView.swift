@@ -164,9 +164,20 @@ struct CompactNotchView: View {
                 .font(.system(size: 11))
                 .foregroundColor(.orange)
         } else {
-            Circle()
-                .fill(Color.white.opacity(0.22))
-                .frame(width: 6, height: 6)
+            ZStack {
+                Circle()
+                    .strokeBorder(Color(red: 0.60, green: 0.88, blue: 1.0).opacity(0.32), lineWidth: 0.8)
+                    .frame(width: 10, height: 10)
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [.white.opacity(0.85), Color(red: 0.56, green: 0.88, blue: 1.0).opacity(0.65)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 4.5, height: 4.5)
+            }
         }
     }
 

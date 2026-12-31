@@ -108,37 +108,90 @@ struct LivingAmbientBackdrop: View {
     }
 }
 
-// MARK: - Subtle High-Tech Architectural Dot Matrix Overlay (GPU Canvas, Static)
+// MARK: - Futuristic Spatial Reticle Matrix Overlay (Single-Pass GPU Canvas, Static)
 
 struct TechMicroGridOverlay: View {
     var body: some View {
         Canvas { context, size in
-            let step: CGFloat = 20
-            let dotSize: CGFloat = 1.2
+            let step: CGFloat = 24
+            let crossEvery = 3
+            var row = 0
             var y: CGFloat = step
             while y < size.height - 10 {
+                var col = 0
                 var x: CGFloat = step
                 while x < size.width - 10 {
-                    let rect = CGRect(x: x, y: y, width: dotSize, height: dotSize)
-                    context.fill(Path(ellipseIn: rect), with: .color(Color.white.opacity(0.048)))
+                    if row % crossEvery == 0 && col % crossEvery == 0 {
+                        // Precision aerospace micro-crosshair fiducial
+                        var cross = Path()
+                        cross.move(to: CGPoint(x: x - 2.6, y: y))
+                        cross.addLine(to: CGPoint(x: x + 2.6, y: y))
+                        cross.move(to: CGPoint(x: x, y: y - 2.6))
+                        cross.addLine(to: CGPoint(x: x, y: y + 2.6))
+                        context.stroke(
+                            cross,
+                            with: .color(Color(red: 0.62, green: 0.88, blue: 1.0).opacity(0.11)),
+                            style: StrokeStyle(lineWidth: 0.65, lineCap: .round)
+                        )
+                    } else {
+                        let rect = CGRect(x: x - 0.55, y: y - 0.55, width: 1.1, height: 1.1)
+                        context.fill(Path(ellipseIn: rect), with: .color(Color.white.opacity(0.045)))
+                    }
                     x += step
+                    col += 1
                 }
                 y += step
+                row += 1
             }
         }
         .mask(
             RadialGradient(
-                colors: [Color.white, Color.white.opacity(0.45), .clear],
+                colors: [Color.white, Color.white.opacity(0.42), .clear],
                 center: .center,
-                startRadius: 30,
-                endRadius: 340
+                startRadius: 24,
+                endRadius: 360
             )
         )
         .allowsHitTesting(false)
     }
 }
 
-// MARK: - Liquid Glass Card Surface Modifier (1px Directional Specular Refraction + High Contrast)
+// MARK: - Subtle Spatial Corner Telemetry Brackets (Expanded Shell Inner Framing)
+
+struct SpatialCornerReticles: View {
+    var accentColor: Color = Color(red: 0.56, green: 0.86, blue: 1.0)
+    var opacity: Double = 0.28
+
+    var body: some View {
+        Canvas { context, size in
+            let insetX: CGFloat = 34
+            let insetBottom: CGFloat = 14
+            let arm: CGFloat = 9
+            let leftX = insetX
+            let rightX = size.width - insetX
+            let bottomY = size.height - insetBottom
+
+            var path = Path()
+            // Bottom-left precision L-bracket
+            path.move(to: CGPoint(x: leftX, y: bottomY - arm))
+            path.addLine(to: CGPoint(x: leftX, y: bottomY))
+            path.addLine(to: CGPoint(x: leftX + arm, y: bottomY))
+            // Bottom-right precision L-bracket
+            path.move(to: CGPoint(x: rightX - arm, y: bottomY))
+            path.addLine(to: CGPoint(x: rightX, y: bottomY))
+            path.addLine(to: CGPoint(x: rightX, y: bottomY - arm))
+
+            context.stroke(
+                path,
+                with: .color(accentColor.opacity(opacity)),
+                style: StrokeStyle(lineWidth: 0.9, lineCap: .round, lineJoin: .round)
+            )
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+// MARK: - Prismatic Spatial Obsidian Glass Surface Modifier (Chromatic Edge Refraction + High Contrast)
 
 struct LiquidGlassSurfaceModifier: ViewModifier {
     var cornerRadius: CGFloat = 16
@@ -150,47 +203,64 @@ struct LiquidGlassSurfaceModifier: ViewModifier {
     func body(content: Content) -> some View {
         let smoothRadius = min(22, cornerRadius + 3.0)
         let shape = RoundedRectangle(cornerRadius: smoothRadius, style: .continuous)
-        let topHighlight = accentBorder?.opacity(0.46) ?? Color.white.opacity(0.26)
-        let midBorder = accentBorder?.opacity(0.18) ?? Color.white.opacity(0.10)
-        let bottomBorder = accentBorder?.opacity(0.14) ?? Color.white.opacity(0.05)
+        let topPrism = accentBorder?.opacity(0.55) ?? Color(red: 0.78, green: 0.93, blue: 1.0).opacity(0.32)
+        let midPrism = accentBorder?.opacity(0.22) ?? Color.white.opacity(0.11)
+        let bottomPrism = accentBorder?.opacity(0.24) ?? Color(red: 0.68, green: 0.56, blue: 1.0).opacity(0.16)
 
         content
             .background(
                 ZStack {
-                    // Deep dark backing ensures crisp text legibility against any wallpaper
-                    shape.fill(Color.black.opacity(0.36))
+                    // Deep obsidian-sapphire backing preserves razor-sharp contrast
+                    shape.fill(Color(red: 0.025, green: 0.035, blue: 0.065).opacity(0.52))
                     shape.fill(.ultraThinMaterial)
-                    // Subtle overhead glass light sheen
+                    // Subtle overhead optical reflection + forward-looking cool chromatic depth
                     shape.fill(
                         LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.09),
-                                tint.opacity(tintOpacity),
-                                Color.black.opacity(0.14)
+                            stops: [
+                                .init(color: Color.white.opacity(0.105), location: 0.0),
+                                .init(color: tint.opacity(tintOpacity), location: 0.28),
+                                .init(color: Color(red: 0.10, green: 0.16, blue: 0.30).opacity(0.10), location: 0.72),
+                                .init(color: Color.black.opacity(0.20), location: 1.0)
                             ],
-                            startPoint: .top,
-                            endPoint: .bottom
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
                         )
                     )
                 }
             )
             .overlay(
-                // 1px directional light-refraction border (brighter on top edge)
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: [topHighlight, midBorder, bottomBorder],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 1
-                )
+                ZStack {
+                    // Outer 1px prismatic spatial edge refraction (ice-cyan top-left -> iris bottom-right)
+                    shape.strokeBorder(
+                        LinearGradient(
+                            stops: [
+                                .init(color: topPrism, location: 0.0),
+                                .init(color: midPrism, location: 0.46),
+                                .init(color: bottomPrism, location: 1.0)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1.0
+                    )
+                    // Razor-thin top specular optical catch
+                    shape.inset(by: 1.0)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.14), Color.clear, Color.clear],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 0.55
+                        )
+                }
             )
             .clipShape(shape)
             .shadow(
-                color: Color.black.opacity(elevated ? 0.34 : 0.22),
-                radius: elevated ? 12 : 6,
+                color: Color.black.opacity(elevated ? 0.40 : 0.26),
+                radius: elevated ? 14 : 7,
                 x: 0,
-                y: elevated ? 5 : 2
+                y: elevated ? 6 : 2.5
             )
     }
 }
@@ -356,7 +426,7 @@ extension View {
     }
 }
 
-// MARK: - Cursor-Tracking Specular Glass Card Glow
+// MARK: - Cursor-Tracking Prismatic Glass Card Glow
 
 struct CursorSpecularCardModifier: ViewModifier {
     let cornerRadius: CGFloat
@@ -372,16 +442,17 @@ struct CursorSpecularCardModifier: ViewModifier {
                 GeometryReader { _ in
                     if isHovering && !reduceMotion {
                         RadialGradient(
-                            colors: [
-                                glowColor.opacity(0.20),
-                                Color.white.opacity(0.08),
-                                Color.clear
+                            stops: [
+                                .init(color: Color.white.opacity(0.18), location: 0.0),
+                                .init(color: Color(red: 0.56, green: 0.88, blue: 1.0).opacity(0.14), location: 0.34),
+                                .init(color: glowColor.opacity(0.08), location: 0.62),
+                                .init(color: Color.clear, location: 1.0)
                             ],
                             center: .center,
                             startRadius: 2,
-                            endRadius: 90
+                            endRadius: 96
                         )
-                        .frame(width: 180, height: 180)
+                        .frame(width: 192, height: 192)
                         .position(hoverLocation)
                         .allowsHitTesting(false)
                         .transition(.opacity)
@@ -410,7 +481,7 @@ extension View {
     }
 }
 
-// MARK: - Steady Liquid Glass Specular Rim for NotchShape (With One-Shot Bloom Highlight)
+// MARK: - Steady Titanium-Prism Specular Rim for NotchShape (Zero Flicker + One-Shot Bloom Pulse)
 
 struct NotchRimShimmer: View {
     let shape: NotchShape
@@ -422,6 +493,9 @@ struct NotchRimShimmer: View {
 
     var body: some View {
         let pulseBoost = max(0, min(1, bloomPulse))
+        let icePrism = Color(red: 0.62, green: 0.89, blue: 1.0)
+        let irisPrism = Color(red: 0.68, green: 0.56, blue: 1.0)
+
         shape
             .strokeBorder(
                 LinearGradient(
@@ -430,29 +504,27 @@ struct NotchRimShimmer: View {
                         .init(color: Color.clear, location: 0.0),
                         .init(
                             color: isHighlighted
-                                ? accentColor.opacity(0.45)
-                                : Color.white.opacity((isExpanded ? 0.18 : (isPeeking ? 0.22 : 0.08)) + pulseBoost * 0.28),
+                                ? accentColor.opacity(0.54)
+                                : icePrism.opacity((isExpanded ? 0.28 : (isPeeking ? 0.34 : 0.11)) + pulseBoost * 0.34),
                             location: 0.16
                         ),
                         .init(
                             color: isHighlighted
-                                ? accentColor.opacity(0.28)
-                                : (pulseBoost > 0.02
-                                    ? Color(red: 0.56, green: 0.84, blue: 1.0).opacity(0.14 + pulseBoost * 0.26)
-                                    : Color.white.opacity(isExpanded ? 0.11 : (isPeeking ? 0.14 : 0.05))),
-                            location: 0.60
+                                ? accentColor.opacity(0.32)
+                                : Color.white.opacity((isExpanded ? 0.18 : (isPeeking ? 0.20 : 0.07)) + pulseBoost * 0.24),
+                            location: 0.52
                         ),
                         .init(
                             color: isHighlighted
-                                ? accentColor.opacity(0.32)
-                                : Color.white.opacity((isExpanded ? 0.08 : (isPeeking ? 0.10 : 0.04)) + pulseBoost * 0.16),
+                                ? accentColor.opacity(0.36)
+                                : irisPrism.opacity((isExpanded ? 0.22 : (isPeeking ? 0.18 : 0.06)) + pulseBoost * 0.22),
                             location: 1.0
                         )
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 ),
-                lineWidth: 1.0 + pulseBoost * 0.35
+                lineWidth: 1.05 + pulseBoost * 0.40
             )
             .allowsHitTesting(false)
     }
