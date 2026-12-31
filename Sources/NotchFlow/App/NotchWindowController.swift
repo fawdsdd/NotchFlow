@@ -31,9 +31,7 @@ final class NotchWindowController: NSObject {
 
     private var shouldSuppressForFullScreen: Bool {
         guard state.hideInFullScreen else { return false }
-        if isHiddenForBorderlessFullScreen { return true }
-        if panel.isVisible && !panel.isOnActiveSpace { return true }
-        return false
+        return isHiddenForBorderlessFullScreen
     }
 
     init(state: NotchState) {
@@ -80,10 +78,18 @@ final class NotchWindowController: NSObject {
     func show() {
         applyCollectionBehavior()
         updateGeometryAndFrame(animated: false)
-        if !shouldSuppressForFullScreen {
-            panel.orderFrontRegardless()
-        }
+        isHiddenForBorderlessFullScreen = false
+        panel.orderFrontRegardless()
         evaluateFullScreenVisibility()
+    }
+
+    func bringToFrontAndExpand() {
+        state.isVisible = true
+        isHiddenForBorderlessFullScreen = false
+        applyCollectionBehavior()
+        updateGeometryAndFrame(animated: false)
+        panel.orderFrontRegardless()
+        state.expand()
     }
 
     func hide() {
@@ -159,7 +165,7 @@ final class NotchWindowController: NSObject {
         guard state.isVisible else { return }
 
         if !state.hideInFullScreen {
-            if isHiddenForBorderlessFullScreen {
+            if isHiddenForBorderlessFullScreen || !panel.isVisible {
                 isHiddenForBorderlessFullScreen = false
                 updateGeometryAndFrame(animated: false)
                 panel.orderFrontRegardless()
@@ -167,15 +173,7 @@ final class NotchWindowController: NSObject {
             return
         }
 
-        // 1. Native macOS Full-Screen Space: macOS keeps panel off-space automatically (!isOnActiveSpace)
-        if !isHiddenForBorderlessFullScreen && panel.isVisible && !panel.isOnActiveSpace {
-            if state.isExpanded {
-                state.collapse(force: true)
-            }
-            return
-        }
-
-        // 2. Borderless / Video Full-Screen Window covering the entire screen (including menu bar area)
+        // Check whether the active frontmost regular app owns a full-screen window covering the display
         guard let screen = targetScreen() else { return }
         let borderlessFS = hasBorderlessFullScreenWindow(on: screen)
 
@@ -200,6 +198,20 @@ final class NotchWindowController: NSObject {
     }
 
     private func hasBorderlessFullScreenWindow(on screen: NSScreen) -> Bool {
+        // Only a regular foreground user app (never WallpaperAgent, WindowManager, Dock, Finder,
+        // ControlCenter, Spotlight, or background utility overlays in any system language) can own
+        // an active borderless full-screen video or game window.
+        guard let frontApp = NSWorkspace.shared.frontmostApplication,
+              frontApp.activationPolicy == .regular else {
+            return false
+        }
+
+        let myPID = ProcessInfo.processInfo.processIdentifier
+        let frontPID = frontApp.processIdentifier
+        if frontPID == myPID || frontApp.bundleIdentifier == "com.apple.finder" {
+            return false
+        }
+
         guard let windowList = CGWindowListCopyWindowInfo(
             [.optionOnScreenOnly, .excludeDesktopElements],
             kCGNullWindowID
@@ -207,7 +219,6 @@ final class NotchWindowController: NSObject {
             return false
         }
 
-        let myPID = ProcessInfo.processInfo.processIdentifier
         let primaryHeight = NSScreen.screens.first?.frame.height ?? screen.frame.height
         let screenQuartzRect = CGRect(
             x: screen.frame.origin.x,
@@ -216,21 +227,17 @@ final class NotchWindowController: NSObject {
             height: screen.frame.height
         )
 
-        let ignoredOwners: Set<String> = [
-            "Window Server", "Dock", "Finder", "Control Center", "SystemUIServer", "Notification Center"
-        ]
-
         for info in windowList {
-            guard let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != myPID else {
+            guard let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid == frontPID else {
                 continue
             }
-            if let owner = info[kCGWindowOwnerName as String] as? String, ignoredOwners.contains(owner) {
+            if let isOnscreen = info[kCGWindowIsOnscreen as String] as? Bool, !isOnscreen {
                 continue
             }
             let layer = info[kCGWindowLayer as String] as? Int ?? 0
             guard layer >= 0 && layer <= 25 else { continue }
 
-            if let alpha = info[kCGWindowAlpha as String] as? Double, alpha < 0.85 {
+            if let alpha = info[kCGWindowAlpha as String] as? Double, alpha < 0.95 {
                 continue
             }
             guard let boundsDict = info[kCGWindowBounds as String] as? [String: Any],
@@ -238,6 +245,8 @@ final class NotchWindowController: NSObject {
                 continue
             }
 
+            // A normal maximized window starts below the macOS menu bar (minY > screenQuartzRect.minY + 20).
+            // Only a true borderless full-screen video/game covers the entire display including the menu bar.
             let coversWidth = rect.width >= screenQuartzRect.width - 2
             let coversHeight = rect.height >= screenQuartzRect.height - 2
             let alignedOrigin = abs(rect.minX - screenQuartzRect.minX) <= 2 &&

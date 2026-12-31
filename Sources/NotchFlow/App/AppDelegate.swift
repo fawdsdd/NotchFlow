@@ -31,6 +31,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         setupMenuBarItem()
         bindMenuBarUpdates()
+
+        // Briefly bloom the Dynamic Island on launch so the user gets immediate visual confirmation
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
+            self?.notchController?.bringToFrontAndExpand()
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        // Re-opening NotchFlow.app from Finder/Spotlight/Applications always reveals & blooms the island
+        notchController?.bringToFrontAndExpand()
+        return true
     }
 
     func applicationWillTerminate(_ notification: Notification) {
