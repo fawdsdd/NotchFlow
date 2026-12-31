@@ -467,6 +467,7 @@ final class UniversalMediaService: ObservableObject {
 
     private func detectBrowserOrSystemAudio(frontAppName: String) -> ExternalMediaInfo {
         let browsers: [(bundleID: String, appName: String, isSafari: Bool)] = [
+            ("company.thebrowser.dia", "Dia", false),
             ("com.google.Chrome", "Google Chrome", false),
             ("company.thebrowser.Browser", "Arc", false),
             ("com.apple.Safari", "Safari", true),

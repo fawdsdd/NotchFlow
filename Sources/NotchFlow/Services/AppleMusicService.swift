@@ -206,6 +206,10 @@ final class AppleMusicService: ObservableObject {
         }
     }
 
+    func play() {
+        runMusicCommand("play")
+    }
+
     func togglePlayPause() {
         runMusicCommand("playpause")
     }

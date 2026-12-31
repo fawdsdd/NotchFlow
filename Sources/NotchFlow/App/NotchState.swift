@@ -17,7 +17,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
     case system = "System"
     case clipboard = "Clipboard"
     case screenTime = "Screen"
-    case currency = "Currency"
+    case currency = "Markets"
 
     var id: String { rawValue }
 
@@ -29,7 +29,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
         case .system: return "cpu"
         case .clipboard: return "doc.on.clipboard"
         case .screenTime: return "chart.pie.fill"
-        case .currency: return "dollarsign.arrow.circlepath"
+        case .currency: return "chart.line.uptrend.xyaxis"
         }
     }
 
@@ -66,13 +66,20 @@ enum HoverSensitivity: String, CaseIterable, Identifiable {
 
 final class NotchState: ObservableObject {
     @Published var isExpanded: Bool = false
+    @Published var isHoverPeeking: Bool = false
     @Published var isPinnedOpen: Bool = false
     @Published var activeTab: NotchTab = .music
     @Published var filesSubMode: FilesSubMode = .shelf
     @Published var focusSubMode: FocusSubMode = .timers
     @Published var systemSubMode: SystemSubMode = .displays
+    @Published var marketsSubMode: MarketsSubMode = .watchlist
     @Published var isDragTargeted: Bool = false
     @Published var isVisible: Bool = true
+    @Published var hideInFullScreen: Bool {
+        didSet {
+            UserDefaults.standard.set(hideInFullScreen, forKey: "notchflow.hideInFullScreen")
+        }
+    }
 
     @Published var liveLyricsStyle: LiveLyricsStyle {
         didSet {
@@ -110,6 +117,7 @@ final class NotchState: ObservableObject {
     let clipboardService: ClipboardService
     let screenTimeService: ScreenTimeService
     let currencyService: CurrencyService
+    let marketService: MarketWatchService
     let timerService: TimerCountdownService
     let statsService: SystemStatsService
     let ledService: LEDBannerService
@@ -118,6 +126,12 @@ final class NotchState: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
 
     init() {
+        if let savedHideFS = UserDefaults.standard.object(forKey: "notchflow.hideInFullScreen") as? Bool {
+            self.hideInFullScreen = savedHideFS
+        } else {
+            self.hideInFullScreen = true
+        }
+
         if let savedRaw = UserDefaults.standard.string(forKey: "notchflow.liveLyricsStyle"),
            let parsed = LiveLyricsStyle(rawValue: savedRaw) {
             self.liveLyricsStyle = parsed
@@ -151,6 +165,7 @@ final class NotchState: ObservableObject {
         self.clipboardService = ClipboardService()
         self.screenTimeService = ScreenTimeService()
         self.currencyService = CurrencyService()
+        self.marketService = MarketWatchService()
         self.timerService = timers
         self.statsService = stats
         self.ledService = LEDBannerService()
@@ -196,6 +211,11 @@ final class NotchState: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
+
+        marketService.$items
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
     }
 
     var shouldShowCompactLyricBar: Bool {
@@ -216,11 +236,12 @@ final class NotchState: ObservableObject {
         shouldShowExternalAudioBar ||
         shouldShowCompactLyricBar ||
         (timerService.displayedNotchTimer != nil) ||
-        (timerService.pinnedNotchEvent != nil)
+        (timerService.pinnedNotchEvent != nil) ||
+        (marketService.pinnedNotchItem != nil)
     }
 
     var expandedSize: CGSize {
-        CGSize(width: 724, height: 392)
+        CGSize(width: 744, height: 400)
     }
 
     var compactSize: CGSize {
@@ -236,7 +257,8 @@ final class NotchState: ObservableObject {
         let hasWingsContent = musicService.track.hasTrack ||
             shouldShowExternalAudioBar ||
             timerService.displayedNotchTimer != nil ||
-            timerService.pinnedNotchEvent != nil
+            timerService.pinnedNotchEvent != nil ||
+            marketService.pinnedNotchItem != nil
         let wingWidth: CGFloat = hasWingsContent ? 92 : 48
         let baseWidth = max(notchWidth + wingWidth * 2, 280)
 
@@ -257,6 +279,10 @@ final class NotchState: ObservableObject {
             return CGSize(width: max(baseWidth, 344), height: notchHeight + 26)
         }
 
+        if marketService.pinnedNotchItem != nil {
+            return CGSize(width: max(baseWidth, 352), height: notchHeight + 26)
+        }
+
         return CGSize(width: baseWidth, height: notchHeight + 4)
     }
 
@@ -270,27 +296,42 @@ final class NotchState: ObservableObject {
         }
     }
 
+    var onWillExpand: (() -> Void)?
+
     func expand(tab: NotchTab? = nil) {
         if let tab = tab {
             activeTab = tab
         }
-        if activeTab == .system {
-            monitorService.refreshDisplays()
-            monitorService.refreshSystemAudio()
-            utilitiesService.refreshDarkModeState()
-            utilitiesService.refreshNightShiftState()
-            statsService.sampleAll()
-        } else if activeTab == .currency {
-            currencyService.refreshRatesIfStale()
-        }
-        withAnimation(.spring(response: 0.36, dampingFraction: 0.80)) {
+        // Synchronously size the NSPanel to its expanded canvas BEFORE the SwiftUI spring starts
+        // so frame 0 has zero window-resize stutter or clipping.
+        onWillExpand?()
+
+        withAnimation(NotchSpring.notchMorph) {
+            isHoverPeeking = false
             isExpanded = true
+        }
+
+        // Defer hardware/network refreshes until after the bloom animation settles for locked 120fps motion
+        let targetTab = activeTab
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
+            guard let self = self, self.isExpanded else { return }
+            if targetTab == .system {
+                self.monitorService.refreshDisplays()
+                self.monitorService.refreshSystemAudio()
+                self.utilitiesService.refreshDarkModeState()
+                self.utilitiesService.refreshNightShiftState()
+                self.statsService.sampleAll()
+            } else if targetTab == .currency {
+                self.marketService.refreshIfStale()
+                self.currencyService.refreshRatesIfStale()
+            }
         }
     }
 
     func collapse(force: Bool = false) {
         if isPinnedOpen && !force { return }
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+        withAnimation(NotchSpring.notchMorph) {
+            isHoverPeeking = false
             isExpanded = false
             isDragTargeted = false
         }

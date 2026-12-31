@@ -20,10 +20,21 @@ final class NotchWindowController: NSObject {
     private var globalMouseMonitor: Any?
     private var localMouseMonitor: Any?
     private var screenObserver: NSObjectProtocol?
+    private var spaceObserver: NSObjectProtocol?
+    private var appActivateObserver: NSObjectProtocol?
+    private var fullScreenTimer: Timer?
 
     private var hoverExpandWorkItem: DispatchWorkItem?
     private var hoverCollapseWorkItem: DispatchWorkItem?
     private var shrinkFrameWorkItem: DispatchWorkItem?
+    private var isHiddenForBorderlessFullScreen: Bool = false
+
+    private var shouldSuppressForFullScreen: Bool {
+        guard state.hideInFullScreen else { return false }
+        if isHiddenForBorderlessFullScreen { return true }
+        if panel.isVisible && !panel.isOnActiveSpace { return true }
+        return false
+    }
 
     init(state: NotchState) {
         self.state = state
@@ -31,6 +42,11 @@ final class NotchWindowController: NSObject {
         setupPanel()
         observeState()
         setupMouseMonitors()
+        setupFullScreenObservers()
+
+        state.onWillExpand = { [weak self] in
+            self?.prepareExpandedFrameImmediately()
+        }
 
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -38,10 +54,12 @@ final class NotchWindowController: NSObject {
             queue: .main
         ) { [weak self] _ in
             self?.updateGeometryAndFrame(animated: false)
+            self?.evaluateFullScreenVisibility()
         }
     }
 
     deinit {
+        fullScreenTimer?.invalidate()
         if let monitor = globalMouseMonitor {
             NSEvent.removeMonitor(monitor)
         }
@@ -51,11 +69,21 @@ final class NotchWindowController: NSObject {
         if let observer = screenObserver {
             NotificationCenter.default.removeObserver(observer)
         }
+        if let observer = spaceObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+        }
+        if let observer = appActivateObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+        }
     }
 
     func show() {
+        applyCollectionBehavior()
         updateGeometryAndFrame(animated: false)
-        panel.orderFrontRegardless()
+        if !shouldSuppressForFullScreen {
+            panel.orderFrontRegardless()
+        }
+        evaluateFullScreenVisibility()
     }
 
     func hide() {
@@ -73,7 +101,6 @@ final class NotchWindowController: NSObject {
         panel.isFloatingPanel = true
         panel.becomesKeyOnlyIfNeeded = true
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 3)
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
@@ -90,6 +117,136 @@ final class NotchWindowController: NSObject {
 
         self.panel = panel
         self.hostingView = hosting
+        applyCollectionBehavior()
+    }
+
+    private func applyCollectionBehavior() {
+        if state.hideInFullScreen {
+            // Omitting .fullScreenAuxiliary keeps the notch natively hidden on all macOS Full-Screen Spaces
+            panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        } else {
+            panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        }
+    }
+
+    private func setupFullScreenObservers() {
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        spaceObserver = wsCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.evaluateFullScreenVisibility()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                self?.evaluateFullScreenVisibility()
+            }
+        }
+
+        appActivateObserver = wsCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.evaluateFullScreenVisibility()
+        }
+
+        fullScreenTimer = Timer.scheduledTimer(withTimeInterval: 0.9, repeats: true) { [weak self] _ in
+            self?.evaluateFullScreenVisibility()
+        }
+    }
+
+    private func evaluateFullScreenVisibility() {
+        guard state.isVisible else { return }
+
+        if !state.hideInFullScreen {
+            if isHiddenForBorderlessFullScreen {
+                isHiddenForBorderlessFullScreen = false
+                updateGeometryAndFrame(animated: false)
+                panel.orderFrontRegardless()
+            }
+            return
+        }
+
+        // 1. Native macOS Full-Screen Space: macOS keeps panel off-space automatically (!isOnActiveSpace)
+        if !isHiddenForBorderlessFullScreen && panel.isVisible && !panel.isOnActiveSpace {
+            if state.isExpanded {
+                state.collapse(force: true)
+            }
+            return
+        }
+
+        // 2. Borderless / Video Full-Screen Window covering the entire screen (including menu bar area)
+        guard let screen = targetScreen() else { return }
+        let borderlessFS = hasBorderlessFullScreenWindow(on: screen)
+
+        if borderlessFS {
+            if !isHiddenForBorderlessFullScreen {
+                isHiddenForBorderlessFullScreen = true
+                hoverExpandWorkItem?.cancel()
+                hoverExpandWorkItem = nil
+                if state.isExpanded {
+                    state.collapse(force: true)
+                }
+                panel.orderOut(nil)
+            }
+        } else if isHiddenForBorderlessFullScreen {
+            isHiddenForBorderlessFullScreen = false
+            updateGeometryAndFrame(animated: false)
+            panel.orderFrontRegardless()
+        } else if !panel.isVisible {
+            updateGeometryAndFrame(animated: false)
+            panel.orderFrontRegardless()
+        }
+    }
+
+    private func hasBorderlessFullScreenWindow(on screen: NSScreen) -> Bool {
+        guard let windowList = CGWindowListCopyWindowInfo(
+            [.optionOnScreenOnly, .excludeDesktopElements],
+            kCGNullWindowID
+        ) as? [[String: Any]] else {
+            return false
+        }
+
+        let myPID = ProcessInfo.processInfo.processIdentifier
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? screen.frame.height
+        let screenQuartzRect = CGRect(
+            x: screen.frame.origin.x,
+            y: primaryHeight - screen.frame.maxY,
+            width: screen.frame.width,
+            height: screen.frame.height
+        )
+
+        let ignoredOwners: Set<String> = [
+            "Window Server", "Dock", "Finder", "Control Center", "SystemUIServer", "Notification Center"
+        ]
+
+        for info in windowList {
+            guard let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != myPID else {
+                continue
+            }
+            if let owner = info[kCGWindowOwnerName as String] as? String, ignoredOwners.contains(owner) {
+                continue
+            }
+            let layer = info[kCGWindowLayer as String] as? Int ?? 0
+            guard layer >= 0 && layer <= 25 else { continue }
+
+            if let alpha = info[kCGWindowAlpha as String] as? Double, alpha < 0.85 {
+                continue
+            }
+            guard let boundsDict = info[kCGWindowBounds as String] as? [String: Any],
+                  let rect = CGRect(dictionaryRepresentation: boundsDict as CFDictionary) else {
+                continue
+            }
+
+            let coversWidth = rect.width >= screenQuartzRect.width - 2
+            let coversHeight = rect.height >= screenQuartzRect.height - 2
+            let alignedOrigin = abs(rect.minX - screenQuartzRect.minX) <= 2 &&
+                                abs(rect.minY - screenQuartzRect.minY) <= 2
+            if coversWidth && coversHeight && alignedOrigin {
+                return true
+            }
+        }
+        return false
     }
 
     private func observeState() {
@@ -97,6 +254,14 @@ final class NotchWindowController: NSObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] expanded in
                 self?.handleExpansionChange(expanded)
+            }
+            .store(in: &cancellables)
+
+        state.$hideInFullScreen
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.applyCollectionBehavior()
+                self?.evaluateFullScreenVisibility()
             }
             .store(in: &cancellables)
 
@@ -163,6 +328,13 @@ final class NotchWindowController: NSObject {
             }
             .store(in: &cancellables)
 
+        state.marketService.$items
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.scheduleCompactResizeIfNeeded()
+            }
+            .store(in: &cancellables)
+
         state.$isVisible
             .receive(on: DispatchQueue.main)
             .sink { [weak self] visible in
@@ -175,12 +347,34 @@ final class NotchWindowController: NSObject {
             .store(in: &cancellables)
     }
 
+    private func prepareExpandedFrameImmediately() {
+        shrinkFrameWorkItem?.cancel()
+        shrinkFrameWorkItem = nil
+        guard !shouldSuppressForFullScreen, let screen = targetScreen() else { return }
+
+        let targetSize = CGSize(
+            width: state.expandedSize.width + 40,
+            height: state.expandedSize.height + 28
+        )
+        let originX = screen.frame.midX - (targetSize.width / 2.0)
+        let originY = screen.frame.maxY - targetSize.height
+        let newFrame = NSRect(x: originX, y: originY, width: targetSize.width, height: targetSize.height)
+
+        if abs(panel.frame.width - newFrame.width) > 0.5 || abs(panel.frame.height - newFrame.height) > 0.5 {
+            panel.setFrame(newFrame, display: false, animate: false)
+        }
+        panel.orderFrontRegardless()
+    }
+
     private func handleExpansionChange(_ expanded: Bool) {
         shrinkFrameWorkItem?.cancel()
 
         if expanded {
-            updateGeometryAndFrame(animated: false)
-            panel.orderFrontRegardless()
+            guard !shouldSuppressForFullScreen else {
+                state.collapse(force: true)
+                return
+            }
+            prepareExpandedFrameImmediately()
         } else {
             // Wait for SwiftUI collapse spring before shrinking the hit-test frame
             let workItem = DispatchWorkItem { [weak self] in
@@ -188,12 +382,12 @@ final class NotchWindowController: NSObject {
                 self.updateGeometryAndFrame(animated: false)
             }
             shrinkFrameWorkItem = workItem
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.36, execute: workItem)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.38, execute: workItem)
         }
     }
 
     private func scheduleCompactResizeIfNeeded() {
-        guard !state.isExpanded else { return }
+        guard !state.isExpanded, !shouldSuppressForFullScreen else { return }
         updateGeometryAndFrame(animated: false)
     }
 
@@ -231,13 +425,13 @@ final class NotchWindowController: NSObject {
         let targetSize: CGSize
         if state.isExpanded {
             targetSize = CGSize(
-                width: state.expandedSize.width + 36,
-                height: state.expandedSize.height + 24
+                width: state.expandedSize.width + 40,
+                height: state.expandedSize.height + 28
             )
         } else {
             targetSize = CGSize(
-                width: state.compactSize.width + 24,
-                height: state.compactSize.height + 12
+                width: state.compactSize.width + 42,
+                height: state.compactSize.height + 20
             )
         }
 
@@ -269,7 +463,7 @@ final class NotchWindowController: NSObject {
     private var hoverAnchorPoint: NSPoint?
 
     private func handlePointerEvent(_ event: NSEvent) {
-        guard state.isVisible, let screen = targetScreen() else { return }
+        guard state.isVisible, !shouldSuppressForFullScreen, let screen = targetScreen() else { return }
         let mouseLocation = NSEvent.mouseLocation
         let isDragging = (event.type == .leftMouseDragged)
 
@@ -291,12 +485,15 @@ final class NotchWindowController: NSObject {
                 scheduleCollapse()
             }
         } else {
-            // For normal hover, tighten the trigger strictly to the core physical notch
-            // (so moving near browser tabs or the live lyrics strip below won't accidentally pop it open).
-            // For dragging files, keep a generous drop target so stashing files stays effortless.
             let triggerRect = notchTriggerRect(on: screen, isDragging: isDragging)
 
             if triggerRect.contains(mouseLocation) {
+                if !state.isHoverPeeking && Date() >= hoverCooldownUntil {
+                    withAnimation(NotchSpring.magneticPeek) {
+                        state.isHoverPeeking = true
+                    }
+                }
+
                 if isDragging && dragPasteboardHasDroppableContent() {
                     hoverExpandWorkItem?.cancel()
                     hoverExpandWorkItem = nil
@@ -322,6 +519,11 @@ final class NotchWindowController: NSObject {
                 hoverExpandWorkItem?.cancel()
                 hoverExpandWorkItem = nil
                 hoverAnchorPoint = nil
+                if state.isHoverPeeking {
+                    withAnimation(NotchSpring.magneticPeek) {
+                        state.isHoverPeeking = false
+                    }
+                }
             }
         }
     }
@@ -356,7 +558,7 @@ final class NotchWindowController: NSObject {
             guard let self = self else { return }
             self.hoverExpandWorkItem = nil
             self.hoverAnchorPoint = nil
-            guard !self.state.isExpanded, Date() >= self.hoverCooldownUntil else { return }
+            guard !self.state.isExpanded, !self.shouldSuppressForFullScreen, Date() >= self.hoverCooldownUntil else { return }
             // Re-verify the pointer is still inside the notch trigger rect
             let currentPos = NSEvent.mouseLocation
             let rect = self.notchTriggerRect(on: screen, isDragging: false)

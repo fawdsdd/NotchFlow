@@ -3,6 +3,7 @@ import SwiftUI
 struct ExpandedNotchView: View {
     @ObservedObject var state: NotchState
     @Namespace private var tabNS
+    @Namespace private var hoverNS
     @State private var hoveredTab: NotchTab? = nil
 
     var body: some View {
@@ -105,7 +106,7 @@ struct ExpandedNotchView: View {
             }
             .frame(height: max(state.notchHeight, 30))
 
-            // Apple Liquid Glass refractive tab bar with sliding water-drop lens
+            // Apple Liquid Glass refractive tab bar with sliding water-drop lens + magnetic hover pill
             HStack(spacing: 3) {
                 ForEach(NotchTab.allCases) { tab in
                     let isSelected = (state.activeTab == tab)
@@ -121,6 +122,7 @@ struct ExpandedNotchView: View {
                             state.utilitiesService.refreshNightShiftState()
                             state.statsService.sampleAll()
                         } else if tab == .currency {
+                            state.marketService.refreshIfStale()
                             state.currencyService.refreshRatesIfStale()
                         }
                     }) {
@@ -194,19 +196,21 @@ struct ExpandedNotchView: View {
                                 .shadow(color: Color.white.opacity(0.10), radius: 3, x: 0, y: -0.5)
                                 .matchedGeometryEffect(id: "activeTabPill", in: tabNS)
                             } else if isHovered {
+                                // Motion Primitives AnimatedBackground-style sliding spring hover highlight
                                 Capsule()
                                     .fill(Color.white.opacity(0.09))
                                     .overlay(
                                         Capsule()
                                             .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.65)
                                     )
+                                    .matchedGeometryEffect(id: "hoveredTabPill", in: hoverNS)
                             }
                         }
                         .contentShape(Capsule())
                     }
                     .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
                     .onHover { hovering in
-                        withAnimation(.easeOut(duration: 0.14)) {
+                        withAnimation(NotchSpring.snappy) {
                             hoveredTab = hovering ? tab : (hoveredTab == tab ? nil : hoveredTab)
                         }
                     }
@@ -289,8 +293,12 @@ struct ExpandedNotchView: View {
                     ScreenTimeView(screenTime: state.screenTimeService)
                         .transition(.liquidMorph)
                 case .currency:
-                    CurrencyView(currency: state.currencyService)
-                        .transition(.liquidMorph)
+                    MarketsHubView(
+                        marketService: state.marketService,
+                        currencyService: state.currencyService,
+                        subMode: $state.marketsSubMode
+                    )
+                    .transition(.liquidMorph)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

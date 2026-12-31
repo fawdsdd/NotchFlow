@@ -10,6 +10,7 @@ struct CompactNotchView: View {
     @ObservedObject var timerService: TimerCountdownService
     @ObservedObject var ledService: LEDBannerService
     @ObservedObject var hudService: NotchHUDService
+    @ObservedObject var marketService: MarketWatchService
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,7 +30,7 @@ struct CompactNotchView: View {
             }
             .frame(height: state.notchHeight)
 
-            // Below-notch Live Activity / HUD / LED / External Audio / Lyrics strip
+            // Below-notch Live Activity / HUD / LED / External Audio / Lyrics / Timer / Event / Market Ticker strip
             if let hud = hudService.activeHUD {
                 hudOverlayStrip(hud)
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .top)), removal: .opacity))
@@ -56,6 +57,9 @@ struct CompactNotchView: View {
             } else if let pinnedEvent = timerService.pinnedNotchEvent {
                 compactEventStrip(pinnedEvent)
                     .transition(.opacity)
+            } else if let pinnedMarket = marketService.pinnedNotchItem {
+                compactMarketStrip(pinnedMarket)
+                    .transition(.opacity)
             }
         }
         .padding(.horizontal, 10)
@@ -77,6 +81,9 @@ struct CompactNotchView: View {
             } else if timerService.pinnedNotchEvent != nil {
                 state.focusSubMode = .events
                 state.expand(tab: .focus)
+            } else if marketService.pinnedNotchItem != nil {
+                state.marketsSubMode = .watchlist
+                state.expand(tab: .currency)
             } else {
                 state.expand()
             }
@@ -147,6 +154,11 @@ struct CompactNotchView: View {
         } else if let event = timerService.pinnedNotchEvent {
             Text(event.emoji)
                 .font(.system(size: 13))
+        } else if let market = marketService.pinnedNotchItem {
+            Text(market.symbol)
+                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .foregroundColor(.white.opacity(0.90))
+                .lineLimit(1)
         } else if utilities.isKeepAwakeEnabled {
             Image(systemName: "cup.and.saucer.fill")
                 .font(.system(size: 11))
@@ -204,6 +216,11 @@ struct CompactNotchView: View {
             Text(event.shortBadge)
                 .font(.system(size: 10.5, weight: .bold, design: .rounded))
                 .foregroundColor(event.color.color)
+        } else if let market = marketService.pinnedNotchItem {
+            Text(market.formattedChange)
+                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .foregroundColor(market.trendColor)
+                .lineLimit(1)
         } else if !shelf.items.isEmpty {
             HStack(spacing: 3) {
                 Image(systemName: "tray.full.fill")
@@ -565,6 +582,30 @@ struct CompactNotchView: View {
             Text(event.daysLabel)
                 .font(.system(size: 11, weight: .bold, design: .rounded))
                 .foregroundColor(event.color.color)
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 5)
+        .frame(height: 22)
+    }
+
+    private func compactMarketStrip(_ item: MarketWatchItem) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: item.isPositive ? "arrow.up.right" : "arrow.down.right")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundColor(item.trendColor)
+            Text(item.displayName)
+                .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                .foregroundColor(.white.opacity(0.68))
+                .lineLimit(1)
+            Text("·")
+                .foregroundColor(.white.opacity(0.32))
+            Text(item.formattedPrice)
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .foregroundColor(.white.opacity(0.95))
+                .contentTransition(.numericText())
+            Text(item.formattedChange)
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .foregroundColor(item.trendColor)
         }
         .padding(.horizontal, 18)
         .padding(.bottom, 5)

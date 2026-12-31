@@ -156,6 +156,10 @@ final class TimerCountdownService: ObservableObject {
             .first
     }
 
+    var activePomodoro: FocusTimer? {
+        timers.first { $0.isPomodoro }
+    }
+
     // MARK: - Timers & Pomodoro
 
     func startPomodoro(phase: PomodoroPhase = .focus, cycle: Int = 1) {
@@ -175,6 +179,43 @@ final class TimerCountdownService: ObservableObject {
             pomodoroCycle: cycle
         )
         timers.insert(timer, at: 0)
+    }
+
+    /// Starts (or replaces) a Pomodoro timer with any user-dialed duration (1...60 minutes).
+    func startPomodoro(minutes: Int, cycle: Int = 1) {
+        let clamped = max(1, min(60, minutes))
+        timers.removeAll { $0.isPomodoro }
+        let dur = TimeInterval(clamped * 60)
+        let phase: PomodoroPhase = clamped <= 10 ? .shortBreak : .focus
+        let label = clamped == 25 ? "Pomodoro · Focus" : "Pomodoro · \(clamped)m"
+        let timer = FocusTimer(
+            id: UUID(),
+            label: label,
+            totalDuration: dur,
+            remainingSeconds: dur,
+            isRunning: true,
+            endDate: Date().addingTimeInterval(dur),
+            color: phase == .shortBreak ? .cyan : .coral,
+            isPomodoro: true,
+            pomodoroPhase: phase,
+            pomodoroCycle: cycle
+        )
+        timers.insert(timer, at: 0)
+    }
+
+    /// Updates an already-active Pomodoro timer when the user holds & drags the circular clock bar.
+    func adjustActivePomodoro(minutes: Int) {
+        let clamped = max(1, min(60, minutes))
+        guard let idx = timers.firstIndex(where: { $0.isPomodoro }) else { return }
+        let dur = TimeInterval(clamped * 60)
+        let wasRunning = timers[idx].isRunning
+        let phase: PomodoroPhase = clamped <= 10 ? .shortBreak : .focus
+        timers[idx].label = clamped == 25 ? "Pomodoro · Focus" : "Pomodoro · \(clamped)m"
+        timers[idx].totalDuration = dur
+        timers[idx].remainingSeconds = dur
+        timers[idx].pomodoroPhase = phase
+        timers[idx].color = phase == .shortBreak ? .cyan : .coral
+        timers[idx].endDate = wasRunning ? Date().addingTimeInterval(dur) : nil
     }
 
     func addTimer(label: String, minutes: Int, seconds: Int = 0, color: TimerPresetColor = .cyan) {

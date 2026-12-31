@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 enum FocusSubMode: String, CaseIterable, Identifiable {
@@ -22,6 +23,10 @@ struct FocusHubView: View {
     @Binding var subMode: FocusSubMode
 
     @Namespace private var modeNS
+
+    // Circular Pomodoro clock dial (default 25 minutes)
+    @State private var pomodoroMinutes: Int = 25
+    @State private var isScrubbingPomodoro: Bool = false
 
     // Custom timer inputs
     @State private var customTimerLabel: String = ""
@@ -144,39 +149,200 @@ struct FocusHubView: View {
     // MARK: - 1. Timers & Pomodoro Body
 
     private var timersBody: some View {
-        HStack(spacing: 12) {
-            // Left: Pomodoro + Quick/Custom Timer creator
-            VStack(alignment: .leading, spacing: 9) {
-                // Pomodoro 25/5 quick launch card (clean Liquid Glass)
-                VStack(alignment: .leading, spacing: 7) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "flame.fill")
-                            .font(.system(size: 10.5))
-                            .foregroundColor(.white.opacity(0.85))
-                        Text("Pomodoro Focus")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundColor(.white.opacity(0.92))
-                        Spacer()
-                        Text("25 / 5")
-                            .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                            .foregroundColor(.white.opacity(0.45))
-                    }
+        let activePomo = timerService.activePomodoro
 
-                    HStack(spacing: 6) {
-                        pomoButton(title: "25m Focus", phase: .focus)
-                        pomoButton(title: "5m Break", phase: .shortBreak)
-                        pomoButton(title: "15m Long", phase: .longBreak)
+        return HStack(spacing: 12) {
+            // Left: Interactive Circular Pomodoro Clock Dial (default 25 min, hold & drag ring)
+            VStack(spacing: 7) {
+                HStack(spacing: 5) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(.white.opacity(0.86))
+                    Text("Pomodoro")
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundColor(.white.opacity(0.92))
+
+                    Spacer()
+
+                    if activePomo == nil && pomodoroMinutes != 25 {
+                        Button(action: {
+                            withAnimation(NotchSpring.snappy) {
+                                pomodoroMinutes = 25
+                            }
+                        }) {
+                            Text("25m")
+                                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                .padding(.horizontal, 6.5)
+                                .padding(.vertical, 2)
+                                .background(Color.white.opacity(0.11))
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.7)
+                                )
+                                .foregroundColor(.white.opacity(0.85))
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.93))
+                        .help("Reset back to 25 minutes")
+                    } else if let pomo = activePomo, pomo.isRunning && !isScrubbingPomodoro {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(pomo.color.color)
+                                .frame(width: 5.5, height: 5.5)
+                            Text("LIVE")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .foregroundColor(.white.opacity(0.75))
+                        }
+                    } else {
+                        Text(isScrubbingPomodoro ? "\(pomodoroMinutes) min" : "Hold ring")
+                            .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                            .foregroundColor(.white.opacity(isScrubbingPomodoro ? 0.85 : 0.44))
                     }
                 }
-                .padding(10)
-                .liquidGlassSurface(cornerRadius: 13, tint: .white, tintOpacity: 0.045)
 
-                // Quick & Custom Timer creator
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Quick & Custom Timer")
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                        .foregroundColor(.white.opacity(0.75))
+                Spacer(minLength: 0)
 
+                PomodoroRadialDial(
+                    minutes: $pomodoroMinutes,
+                    isScrubbing: $isScrubbingPomodoro,
+                    activePomodoro: activePomo,
+                    onCommitWhileActive: { updatedMinutes in
+                        timerService.adjustActivePomodoro(minutes: updatedMinutes)
+                    }
+                )
+                .frame(width: 170, height: 170)
+
+                Spacer(minLength: 0)
+
+                // Primary Pomodoro control row
+                if let pomo = activePomo, !isScrubbingPomodoro {
+                    HStack(spacing: 6) {
+                        Button(action: { timerService.toggleTimer(pomo.id) }) {
+                            HStack(spacing: 5) {
+                                Image(systemName: pomo.isRunning ? "pause.fill" : "play.fill")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                    .contentTransition(.symbolEffect(.replace))
+                                Text(pomo.isRunning ? "Pause" : "Resume")
+                                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6.5)
+                            .background(Color.white.opacity(pomo.isRunning ? 0.14 : 0.92))
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(Color.white.opacity(pomo.isRunning ? 0.20 : 0.0), lineWidth: 0.75)
+                            )
+                            .foregroundColor(pomo.isRunning ? .white : .black)
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
+
+                        Button(action: { timerService.resetTimer(pomo.id) }) {
+                            Image(systemName: "arrow.counterclockwise")
+                                .font(.system(size: 10, weight: .semibold))
+                                .frame(width: 28, height: 28)
+                                .background(Color.white.opacity(0.09))
+                                .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.7))
+                                .foregroundColor(.white.opacity(0.84))
+                                .clipShape(Circle())
+                        }
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
+                        .help("Reset Pomodoro")
+
+                        Button(action: { timerService.removeTimer(pomo.id) }) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 9.5, weight: .bold))
+                                .frame(width: 28, height: 28)
+                                .background(Color.white.opacity(0.08))
+                                .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.7))
+                                .foregroundColor(.white.opacity(0.68))
+                                .clipShape(Circle())
+                        }
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
+                        .help("Clear Pomodoro")
+                    }
+                } else {
+                    Button(action: {
+                        timerService.startPomodoro(minutes: pomodoroMinutes)
+                    }) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 9, weight: .bold))
+                            Text("Start \(pomodoroMinutes)m Focus")
+                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                .contentTransition(.numericText())
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6.5)
+                        .background(Color.white.opacity(0.92))
+                        .foregroundColor(.black)
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(width: 244)
+            .frame(maxHeight: .infinity)
+            .liquidGlassSurface(cornerRadius: 16, tint: .white, tintOpacity: 0.045)
+
+            // Right: Active Timers + Compact Quick/Custom Timer bar
+            VStack(alignment: .leading, spacing: 8) {
+                // Active Timers Section
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        Text("Active Timers")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundColor(.white.opacity(0.86))
+                        Spacer()
+                        Text("Stays live beside notch")
+                            .font(.system(size: 9.5))
+                            .foregroundColor(.white.opacity(0.42))
+                    }
+
+                    if timerService.timers.isEmpty {
+                        VStack(spacing: 6) {
+                            ZStack {
+                                Circle()
+                                    .fill(Color.white.opacity(0.06))
+                                    .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.8))
+                                    .frame(width: 34, height: 34)
+                                Image(systemName: "timer")
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundColor(.white.opacity(0.48))
+                            }
+                            Text("No active timers")
+                                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                .foregroundColor(.white.opacity(0.82))
+                            Text("Hold & drag the Pomodoro clock dial to set any focus duration (1–60m), or launch a quick timer below.")
+                                .font(.system(size: 10))
+                                .foregroundColor(.white.opacity(0.45))
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 18)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .liquidGlassSurface(cornerRadius: 14, tint: .white, tintOpacity: 0.035)
+                    } else {
+                        ScrollView(.vertical, showsIndicators: false) {
+                            LazyVStack(spacing: 6) {
+                                ForEach(timerService.timers) { timer in
+                                    TimerRowCard(
+                                        timer: timer,
+                                        onToggle: { timerService.toggleTimer(timer.id) },
+                                        onReset: { timerService.resetTimer(timer.id) },
+                                        onDelete: { timerService.removeTimer(timer.id) }
+                                    )
+                                }
+                            }
+                        }
+                        .frame(maxHeight: .infinity)
+                    }
+                }
+                .frame(maxHeight: .infinity)
+
+                // Compact Quick & Custom Timer bar
+                VStack(spacing: 6.5) {
                     HStack(spacing: 5) {
                         ForEach(quickMinutePresets, id: \.self) { mins in
                             Button(action: {
@@ -185,7 +351,7 @@ struct FocusHubView: View {
                                 Text("+\(mins)m")
                                     .font(.system(size: 10, weight: .semibold, design: .rounded))
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 5)
+                                    .padding(.vertical, 4.5)
                                     .background(Color.white.opacity(0.08))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 7.5, style: .continuous)
@@ -196,15 +362,37 @@ struct FocusHubView: View {
                             }
                             .buttonStyle(TactileSpringButtonStyle(scale: 0.94))
                         }
+
+                        HStack(spacing: 4.5) {
+                            ForEach(TimerPresetColor.allCases) { swatch in
+                                let selected = (customTimerColor == swatch)
+                                Button(action: {
+                                    withAnimation(NotchSpring.snappy) {
+                                        customTimerColor = swatch
+                                    }
+                                }) {
+                                    Circle()
+                                        .fill(swatch.color.opacity(selected ? 0.95 : 0.62))
+                                        .frame(width: 9.5, height: 9.5)
+                                        .padding(2)
+                                        .overlay(
+                                            Circle()
+                                                .strokeBorder(Color.white.opacity(selected ? 0.85 : 0), lineWidth: 1.1)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.leading, 4)
                     }
 
                     HStack(spacing: 6) {
-                        TextField("Label (e.g. Tea)", text: $customTimerLabel)
+                        TextField("Custom timer label (e.g. Tea)", text: $customTimerLabel)
                             .textFieldStyle(.plain)
                             .font(.system(size: 11))
                             .foregroundColor(.white)
                             .padding(.horizontal, 8)
-                            .padding(.vertical, 5.5)
+                            .padding(.vertical, 5)
                             .background(Color.black.opacity(0.28))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -241,31 +429,6 @@ struct FocusHubView: View {
                         .overlay(Capsule().strokeBorder(Color.white.opacity(0.09), lineWidth: 0.7))
                         .clipShape(Capsule())
                         .foregroundColor(.white.opacity(0.92))
-                    }
-
-                    HStack {
-                        HStack(spacing: 6) {
-                            ForEach(TimerPresetColor.allCases) { swatch in
-                                let selected = (customTimerColor == swatch)
-                                Button(action: {
-                                    withAnimation(NotchSpring.snappy) {
-                                        customTimerColor = swatch
-                                    }
-                                }) {
-                                    Circle()
-                                        .fill(swatch.color.opacity(selected ? 0.95 : 0.65))
-                                        .frame(width: 10.5, height: 10.5)
-                                        .padding(2.5)
-                                        .overlay(
-                                            Circle()
-                                                .strokeBorder(Color.white.opacity(selected ? 0.85 : 0), lineWidth: 1.2)
-                                        )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-
-                        Spacer()
 
                         Button(action: {
                             timerService.addTimer(
@@ -275,13 +438,13 @@ struct FocusHubView: View {
                             )
                             customTimerLabel = ""
                         }) {
-                            HStack(spacing: 4.5) {
+                            HStack(spacing: 4) {
                                 Image(systemName: "play.fill")
                                     .font(.system(size: 8.5, weight: .bold))
-                                Text("Start")
+                                Text("Add")
                                     .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                             }
-                            .padding(.horizontal, 13)
+                            .padding(.horizontal, 12)
                             .padding(.vertical, 5.5)
                             .background(Color.white.opacity(0.92))
                             .foregroundColor(.black)
@@ -290,94 +453,11 @@ struct FocusHubView: View {
                         .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
                     }
                 }
-                .padding(10)
-                .liquidGlassSurface(cornerRadius: 13, tint: .white, tintOpacity: 0.045)
-
-                Spacer(minLength: 0)
-            }
-            .frame(width: 274)
-
-            // Right: Running & Paused Timers List
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Active Timers")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundColor(.white.opacity(0.86))
-                    Spacer()
-                    Text("Stays live beside notch")
-                        .font(.system(size: 9.5))
-                        .foregroundColor(.white.opacity(0.42))
-                }
-
-                if timerService.timers.isEmpty {
-                    VStack(spacing: 8) {
-                        ZStack {
-                            Circle()
-                                .fill(Color.white.opacity(0.06))
-                                .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.8))
-                                .frame(width: 40, height: 40)
-                            Image(systemName: "timer")
-                                .font(.system(size: 17, weight: .medium))
-                                .foregroundColor(.white.opacity(0.48))
-                        }
-                        Text("No active timers")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(.white.opacity(0.82))
-                        Text("Start a Pomodoro or countdown — its progress ring & live time stay visible beside your notch.")
-                            .font(.system(size: 10.5))
-                            .foregroundColor(.white.opacity(0.45))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 18)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .liquidGlassSurface(cornerRadius: 13, tint: .white, tintOpacity: 0.035)
-                } else {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        LazyVStack(spacing: 7) {
-                            ForEach(timerService.timers) { timer in
-                                TimerRowCard(
-                                    timer: timer,
-                                    onToggle: { timerService.toggleTimer(timer.id) },
-                                    onReset: { timerService.resetTimer(timer.id) },
-                                    onDelete: { timerService.removeTimer(timer.id) }
-                                )
-                            }
-                        }
-                    }
-                }
+                .padding(9)
+                .liquidGlassSurface(cornerRadius: 14, tint: .white, tintOpacity: 0.045)
             }
             .frame(maxWidth: .infinity)
         }
-    }
-
-    private func pomoButton(title: String, phase: PomodoroPhase) -> some View {
-        Button(action: { timerService.startPomodoro(phase: phase) }) {
-            HStack(spacing: 4.5) {
-                Circle()
-                    .fill(phase.accentColor.color.opacity(0.9))
-                    .frame(width: 5.5, height: 5.5)
-                Text(title)
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 6.5)
-            .background(Color.white.opacity(0.08))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8.5, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.20), Color.white.opacity(0.06)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.8
-                    )
-            )
-            .foregroundColor(.white.opacity(0.92))
-            .clipShape(RoundedRectangle(cornerRadius: 8.5, style: .continuous))
-        }
-        .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
     }
 
     // MARK: - 2. "___ Days Left" Special Event Countdowns
@@ -872,3 +952,315 @@ private struct CountdownEventCard: View {
         .cursorSpecularGlow(cornerRadius: 12, color: .white)
     }
 }
+
+// MARK: - Interactive Circular Pomodoro Clock Dial
+
+/// Apple Watch / Liquid Glass radial clock timer (1–60 minutes, default 25 min).
+/// Hold and drag anywhere along the circular timer bar to smoothly adjust duration
+/// with subtle MacBook Pro Force Touch trackpad tick haptics.
+private struct PomodoroRadialDial: View {
+    @Binding var minutes: Int
+    @Binding var isScrubbing: Bool
+    let activePomodoro: FocusTimer?
+    let onCommitWhileActive: (Int) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var didEngageRing: Bool = false
+    @State private var hasAppliedInitialTouch: Bool = false
+    @State private var isHoveringRing: Bool = false
+
+    private var displayedFraction: Double {
+        if let pomo = activePomodoro, !isScrubbing {
+            return max(0.0, min(1.0, pomo.remainingSeconds / 3600.0))
+        }
+        return Double(max(1, min(60, minutes))) / 60.0
+    }
+
+    private var isBreakRange: Bool {
+        if isScrubbing {
+            return minutes <= 10
+        }
+        if let pomo = activePomodoro {
+            return pomo.pomodoroPhase == .shortBreak
+        }
+        return minutes <= 10
+    }
+
+    private var accentStart: Color {
+        isBreakRange
+            ? Color(red: 0.32, green: 0.80, blue: 0.98)
+            : Color(red: 1.0, green: 0.38, blue: 0.46)
+    }
+
+    private var accentMid: Color {
+        isBreakRange
+            ? Color(red: 0.62, green: 0.91, blue: 1.0)
+            : Color(red: 1.0, green: 0.62, blue: 0.56)
+    }
+
+    private var centerTimeText: String {
+        if let pomo = activePomodoro, !isScrubbing {
+            return pomo.formattedRemaining
+        }
+        return String(format: "%02d:00", minutes)
+    }
+
+    private var centerSubtitle: String {
+        if isScrubbing {
+            return minutes <= 10 ? "Break · Release" : "Focus · Release"
+        }
+        if let pomo = activePomodoro {
+            if !pomo.isRunning { return "Paused · Drag ring" }
+            return pomo.pomodoroPhase == .shortBreak ? "Break · Drag ring" : "Focusing"
+        }
+        return "Drag timer bar"
+    }
+
+    private func arcGradient(for fraction: Double) -> AngularGradient {
+        let clamped = max(0.06, min(0.995, fraction))
+        var stops: [Gradient.Stop] = [
+            .init(color: accentStart, location: 0.0),
+            .init(color: accentMid, location: clamped * 0.72),
+            .init(color: Color.white.opacity(0.96), location: clamped)
+        ]
+        if fraction < 0.99 {
+            stops.append(.init(color: accentStart, location: 1.0))
+        }
+        return AngularGradient(
+            gradient: Gradient(stops: stops),
+            center: .center,
+            startAngle: .degrees(0),
+            endAngle: .degrees(360)
+        )
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = min(geo.size.width, geo.size.height)
+            let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
+            let ringRadius = max(44, size / 2 - 14)
+            let ringDiameter = ringRadius * 2
+            let strokeWidth: CGFloat = isScrubbing ? 11.5 : 10.0
+            let fraction = displayedFraction
+            let tipAngle = fraction * 2.0 * .pi - (.pi / 2.0)
+            let knobPosition = CGPoint(
+                x: center.x + CGFloat(cos(tipAngle)) * ringRadius,
+                y: center.y + CGFloat(sin(tipAngle)) * ringRadius
+            )
+
+            ZStack {
+                // Recessed Liquid Glass clock face disc
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                Color.white.opacity(0.055),
+                                Color.black.opacity(0.32)
+                            ],
+                            center: .center,
+                            startRadius: 6,
+                            endRadius: ringRadius
+                        )
+                    )
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.18), Color.white.opacity(0.04)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 0.75
+                            )
+                    )
+                    .frame(width: ringDiameter - 14, height: ringDiameter - 14)
+
+                // Single-pass GPU 60-minute precision clock tick ring
+                Canvas { context, canvasSize in
+                    let c = CGPoint(x: canvasSize.width / 2, y: canvasSize.height / 2)
+                    let outerTickR = ringRadius - 11.0
+                    for i in 0..<60 {
+                        let tickFraction = Double(i) / 60.0
+                        let isMajor = (i % 5 == 0)
+                        let tickLen: CGFloat = isMajor ? 6.0 : 3.0
+                        let angle = tickFraction * 2.0 * .pi - (.pi / 2.0)
+                        let cosA = CGFloat(cos(angle))
+                        let sinA = CGFloat(sin(angle))
+
+                        let p1 = CGPoint(x: c.x + cosA * outerTickR, y: c.y + sinA * outerTickR)
+                        let p2 = CGPoint(x: c.x + cosA * (outerTickR - tickLen), y: c.y + sinA * (outerTickR - tickLen))
+
+                        var path = Path()
+                        path.move(to: p1)
+                        path.addLine(to: p2)
+
+                        let isSwept = (i == 0 && fraction > 0) || (tickFraction > 0 && tickFraction <= fraction + 0.001)
+                        let opacity: Double
+                        if isSwept {
+                            opacity = isMajor ? 0.88 : 0.42
+                        } else {
+                            opacity = isMajor ? 0.28 : 0.11
+                        }
+                        context.stroke(
+                            path,
+                            with: .color(Color.white.opacity(opacity)),
+                            style: StrokeStyle(lineWidth: isMajor ? 1.35 : 0.85, lineCap: .round)
+                        )
+                    }
+                }
+                .allowsHitTesting(false)
+
+                // Cardinal clock numerals (60, 15, 30, 45)
+                Group {
+                    cardinalLabel("60", angle: -.pi / 2, radius: ringRadius - 24.5, center: center)
+                    cardinalLabel("15", angle: 0, radius: ringRadius - 24.5, center: center)
+                    cardinalLabel("30", angle: .pi / 2, radius: ringRadius - 24.5, center: center)
+                    cardinalLabel("45", angle: .pi, radius: ringRadius - 24.5, center: center)
+                }
+                .allowsHitTesting(false)
+
+                // Frosted background circular track trough
+                Circle()
+                    .stroke(Color.black.opacity(0.36), lineWidth: strokeWidth + 2)
+                    .frame(width: ringDiameter, height: ringDiameter)
+
+                Circle()
+                    .stroke(Color.white.opacity(isHoveringRing || isScrubbing ? 0.14 : 0.09), lineWidth: strokeWidth)
+                    .frame(width: ringDiameter, height: ringDiameter)
+
+                // Luminous circular Pomodoro timer bar
+                Circle()
+                    .trim(from: 0, to: max(0.005, fraction))
+                    .stroke(
+                        arcGradient(for: fraction),
+                        style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: ringDiameter, height: ringDiameter)
+                    .shadow(
+                        color: accentStart.opacity(isScrubbing ? 0.42 : 0.22),
+                        radius: isScrubbing ? 6 : 3
+                    )
+
+                // Draggable Liquid Glass thumb handle at the arc tip
+                ZStack {
+                    if isScrubbing {
+                        Circle()
+                            .fill(accentStart.opacity(0.28))
+                            .frame(width: 28, height: 28)
+                    }
+
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.white, Color.white.opacity(0.84)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 17, height: 17)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(Color.white.opacity(0.9), lineWidth: 0.9)
+                        )
+                        .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
+
+                    Circle()
+                        .fill(accentStart)
+                        .frame(width: 6, height: 6)
+                }
+                .scaleEffect(isScrubbing ? 1.18 : (isHoveringRing ? 1.07 : 1.0))
+                .position(knobPosition)
+                .animation(reduceMotion ? nil : NotchSpring.tactile, value: isScrubbing)
+                .animation(reduceMotion ? nil : NotchSpring.tactile, value: isHoveringRing)
+
+                // Center digital clock readout
+                VStack(spacing: 2) {
+                    Text(centerTimeText)
+                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(.white)
+                        .contentTransition(.numericText())
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: centerTimeText)
+
+                    Text(centerSubtitle)
+                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .foregroundColor(.white.opacity(isScrubbing ? 0.84 : 0.48))
+                        .lineLimit(1)
+                }
+                .allowsHitTesting(false)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .contentShape(Circle())
+            .onHover { hovering in
+                isHoveringRing = hovering
+            }
+            .gesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                    .onChanged { value in
+                        let dx = value.location.x - center.x
+                        let dy = value.location.y - center.y
+                        let dist = hypot(dx, dy)
+
+                        if !didEngageRing {
+                            // Allow clicking/holding anywhere on the circular ring or ticks (outside tiny dead-center)
+                            guard dist >= 22 else { return }
+                            didEngageRing = true
+                            hasAppliedInitialTouch = false
+                            if let pomo = activePomodoro, !isScrubbing {
+                                minutes = max(1, min(60, Int(ceil(pomo.remainingSeconds / 60.0))))
+                            }
+                            isScrubbing = true
+                        }
+
+                        updateMinutes(dx: dx, dy: dy, isContinuousDrag: hasAppliedInitialTouch)
+                        hasAppliedInitialTouch = true
+                    }
+                    .onEnded { _ in
+                        let committed = didEngageRing
+                        didEngageRing = false
+                        hasAppliedInitialTouch = false
+                        isScrubbing = false
+                        if committed && activePomodoro != nil {
+                            onCommitWhileActive(minutes)
+                        }
+                    }
+            )
+        }
+    }
+
+    private func cardinalLabel(_ text: String, angle: Double, radius: CGFloat, center: CGPoint) -> some View {
+        Text(text)
+            .font(.system(size: 8, weight: .medium, design: .monospaced))
+            .foregroundColor(.white.opacity(0.32))
+            .position(
+                x: center.x + CGFloat(cos(angle)) * radius,
+                y: center.y + CGFloat(sin(angle)) * radius
+            )
+    }
+
+    private func updateMinutes(dx: CGFloat, dy: CGFloat, isContinuousDrag: Bool) {
+        // 0 radians = 12 o'clock, increasing clockwise up to 2π
+        var radians = atan2(Double(dx), Double(-dy))
+        if radians < 0 {
+            radians += 2.0 * .pi
+        }
+        let raw = Int((radians / (2.0 * .pi)) * 60.0 + 0.5)
+        var candidate = raw == 0 ? 60 : min(60, max(1, raw))
+
+        // Prevent abrupt 60 ↔ 1 wraparound jitter when dragging continuously across 12 o'clock
+        if isContinuousDrag {
+            if minutes >= 52 && candidate <= 8 {
+                candidate = 60
+            } else if minutes <= 8 && candidate >= 52 {
+                candidate = 1
+            }
+        }
+
+        if candidate != minutes {
+            minutes = candidate
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+        }
+    }
+}
+

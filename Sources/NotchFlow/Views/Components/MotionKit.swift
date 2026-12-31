@@ -1,17 +1,21 @@
 import AppKit
 import SwiftUI
 
-// MARK: - Unified Fluid Motion Spring Presets
+// MARK: - Unified Fluid Motion Spring Presets (60–120fps ProMotion Ready)
 
 enum NotchSpring {
-    /// Crisp interactive button/card press-release physics
-    static let tactile = Animation.spring(response: 0.24, dampingFraction: 0.70)
-    /// Fluid morphing for Dynamic Island expansion, tabs, and glass drawers
-    static let fluid = Animation.spring(response: 0.38, dampingFraction: 0.82)
+    /// Signature Dynamic Island bloom/collapse spring with gentle overshoot
+    static let notchMorph = Animation.spring(response: 0.35, dampingFraction: 0.78)
+    /// Magnetic hover-peek micro-stretch when cursor approaches the notch
+    static let magneticPeek = Animation.spring(response: 0.26, dampingFraction: 0.72)
+    /// Crisp interactive button/card press-release physics (scale 0.96)
+    static let tactile = Animation.spring(response: 0.22, dampingFraction: 0.68)
+    /// Fluid morphing for tabs, sliding pills, and glass drawers
+    static let fluid = Animation.spring(response: 0.35, dampingFraction: 0.80)
     /// Snappy micro-state switches (segmented pills, toggles, badges)
-    static let snappy = Animation.spring(response: 0.30, dampingFraction: 0.80)
+    static let snappy = Animation.spring(response: 0.28, dampingFraction: 0.78)
     /// Gentle ambient color and depth shifts
-    static let ambient = Animation.easeInOut(duration: 0.55)
+    static let ambient = Animation.easeInOut(duration: 0.50)
 }
 
 // MARK: - Native AppKit Frosted Glass Backdrop (NSVisualEffectView)
@@ -65,28 +69,37 @@ struct LivingAmbientBackdrop: View {
                     Circle()
                         .fill(
                             RadialGradient(
-                                colors: [primaryColor.opacity(0.20), primaryColor.opacity(0.05), .clear],
+                                stops: [
+                                    .init(color: primaryColor.opacity(0.20), location: 0.0),
+                                    .init(color: primaryColor.opacity(0.09), location: 0.36),
+                                    .init(color: primaryColor.opacity(0.02), location: 0.72),
+                                    .init(color: .clear, location: 1.0)
+                                ],
                                 center: .center,
-                                startRadius: 6,
-                                endRadius: 170
+                                startRadius: 2,
+                                endRadius: 220
                             )
                         )
-                        .frame(width: 340, height: 340)
+                        .frame(width: 440, height: 440)
                         .position(x: x1, y: y1)
 
                     Circle()
                         .fill(
                             RadialGradient(
-                                colors: [secondaryColor.opacity(0.15), secondaryColor.opacity(0.03), .clear],
+                                stops: [
+                                    .init(color: secondaryColor.opacity(0.15), location: 0.0),
+                                    .init(color: secondaryColor.opacity(0.06), location: 0.38),
+                                    .init(color: secondaryColor.opacity(0.015), location: 0.72),
+                                    .init(color: .clear, location: 1.0)
+                                ],
                                 center: .center,
-                                startRadius: 6,
-                                endRadius: 150
+                                startRadius: 2,
+                                endRadius: 200
                             )
                         )
-                        .frame(width: 300, height: 300)
+                        .frame(width: 400, height: 400)
                         .position(x: x2, y: y2)
                 }
-                .blur(radius: 32)
             }
         }
         .allowsHitTesting(false)
@@ -95,17 +108,48 @@ struct LivingAmbientBackdrop: View {
     }
 }
 
+// MARK: - Subtle High-Tech Architectural Dot Matrix Overlay (GPU Canvas, Static)
+
+struct TechMicroGridOverlay: View {
+    var body: some View {
+        Canvas { context, size in
+            let step: CGFloat = 20
+            let dotSize: CGFloat = 1.2
+            var y: CGFloat = step
+            while y < size.height - 10 {
+                var x: CGFloat = step
+                while x < size.width - 10 {
+                    let rect = CGRect(x: x, y: y, width: dotSize, height: dotSize)
+                    context.fill(Path(ellipseIn: rect), with: .color(Color.white.opacity(0.048)))
+                    x += step
+                }
+                y += step
+            }
+        }
+        .mask(
+            RadialGradient(
+                colors: [Color.white, Color.white.opacity(0.45), .clear],
+                center: .center,
+                startRadius: 30,
+                endRadius: 340
+            )
+        )
+        .allowsHitTesting(false)
+    }
+}
+
 // MARK: - Liquid Glass Card Surface Modifier (1px Directional Specular Refraction + High Contrast)
 
 struct LiquidGlassSurfaceModifier: ViewModifier {
-    var cornerRadius: CGFloat = 13
+    var cornerRadius: CGFloat = 16
     var tint: Color = .white
     var tintOpacity: Double = 0.065
     var accentBorder: Color? = nil
     var elevated: Bool = false
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let smoothRadius = min(22, cornerRadius + 3.0)
+        let shape = RoundedRectangle(cornerRadius: smoothRadius, style: .continuous)
         let topHighlight = accentBorder?.opacity(0.46) ?? Color.white.opacity(0.26)
         let midBorder = accentBorder?.opacity(0.18) ?? Color.white.opacity(0.10)
         let bottomBorder = accentBorder?.opacity(0.14) ?? Color.white.opacity(0.05)
@@ -153,7 +197,7 @@ struct LiquidGlassSurfaceModifier: ViewModifier {
 
 extension View {
     func liquidGlassSurface(
-        cornerRadius: CGFloat = 13,
+        cornerRadius: CGFloat = 16,
         tint: Color = .white,
         tintOpacity: Double = 0.065,
         accentBorder: Color? = nil,
@@ -242,10 +286,10 @@ enum ArtworkColorExtractor {
     }
 }
 
-// MARK: - Tactile Spring Press ButtonStyle (scale 0.97 + Reduce Motion)
+// MARK: - Tactile Spring Press ButtonStyle (scale 0.96 + Reduce Motion)
 
 struct TactileSpringButtonStyle: ButtonStyle {
-    var scale: CGFloat = 0.97
+    var scale: CGFloat = 0.96
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
@@ -257,17 +301,17 @@ struct TactileSpringButtonStyle: ButtonStyle {
     }
 }
 
-// MARK: - Liquid Dynamic Island Blur + Scale Morph Transition
+// MARK: - 120fps Pure-GPU Slide + Scale Morph Transition (Zero Offscreen Blur Pass)
 
-private struct BlurScaleModifier: ViewModifier {
-    let blurRadius: CGFloat
+private struct SlideScaleModifier: ViewModifier {
     let scale: CGFloat
+    let offsetY: CGFloat
     let opacity: Double
 
     func body(content: Content) -> some View {
         content
             .scaleEffect(scale, anchor: .top)
-            .blur(radius: blurRadius)
+            .offset(y: offsetY)
             .opacity(opacity)
     }
 }
@@ -275,13 +319,13 @@ private struct BlurScaleModifier: ViewModifier {
 extension AnyTransition {
     static var liquidMorph: AnyTransition {
         .modifier(
-            active: BlurScaleModifier(blurRadius: 5, scale: 0.96, opacity: 0),
-            identity: BlurScaleModifier(blurRadius: 0, scale: 1.0, opacity: 1)
+            active: SlideScaleModifier(scale: 0.975, offsetY: 6, opacity: 0),
+            identity: SlideScaleModifier(scale: 1.0, offsetY: 0, opacity: 1)
         )
     }
 }
 
-// MARK: - Staggered Entrance Cascade (GPU Transform + Opacity, Respects Reduce Motion)
+// MARK: - Staggered Entrance Cascade (120fps GPU Transform + Opacity, Respects Reduce Motion)
 
 struct StaggeredEntranceModifier: ViewModifier {
     let index: Int
@@ -292,13 +336,13 @@ struct StaggeredEntranceModifier: ViewModifier {
         content
             .opacity(appeared || reduceMotion ? 1 : 0)
             .offset(y: (appeared || reduceMotion) ? 0 : 7)
-            .scaleEffect((appeared || reduceMotion) ? 1 : 0.975)
+            .scaleEffect((appeared || reduceMotion) ? 1 : 0.98)
             .onAppear {
                 guard !reduceMotion else {
                     appeared = true
                     return
                 }
-                let delay = min(0.24, Double(index) * 0.03)
+                let delay = min(0.18, Double(index) * 0.024)
                 withAnimation(NotchSpring.fluid.delay(delay)) {
                     appeared = true
                 }
@@ -343,7 +387,7 @@ struct CursorSpecularCardModifier: ViewModifier {
                         .transition(.opacity)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: min(22, cornerRadius + 3.0), style: .continuous))
             )
             .onContinuousHover { phase in
                 guard !reduceMotion else { return }
@@ -366,15 +410,18 @@ extension View {
     }
 }
 
-// MARK: - Steady Liquid Glass Specular Rim for NotchShape
+// MARK: - Steady Liquid Glass Specular Rim for NotchShape (With One-Shot Bloom Highlight)
 
 struct NotchRimShimmer: View {
     let shape: NotchShape
     let accentColor: Color
     let isHighlighted: Bool
     let isExpanded: Bool
+    var isPeeking: Bool = false
+    var bloomPulse: Double = 0.0
 
     var body: some View {
+        let pulseBoost = max(0, min(1, bloomPulse))
         shape
             .strokeBorder(
                 LinearGradient(
@@ -384,26 +431,28 @@ struct NotchRimShimmer: View {
                         .init(
                             color: isHighlighted
                                 ? accentColor.opacity(0.45)
-                                : Color.white.opacity(isExpanded ? 0.16 : 0.08),
+                                : Color.white.opacity((isExpanded ? 0.18 : (isPeeking ? 0.22 : 0.08)) + pulseBoost * 0.28),
                             location: 0.16
                         ),
                         .init(
                             color: isHighlighted
                                 ? accentColor.opacity(0.28)
-                                : Color.white.opacity(isExpanded ? 0.11 : 0.05),
+                                : (pulseBoost > 0.02
+                                    ? Color(red: 0.56, green: 0.84, blue: 1.0).opacity(0.14 + pulseBoost * 0.26)
+                                    : Color.white.opacity(isExpanded ? 0.11 : (isPeeking ? 0.14 : 0.05))),
                             location: 0.60
                         ),
                         .init(
                             color: isHighlighted
                                 ? accentColor.opacity(0.32)
-                                : Color.white.opacity(isExpanded ? 0.08 : 0.04),
+                                : Color.white.opacity((isExpanded ? 0.08 : (isPeeking ? 0.10 : 0.04)) + pulseBoost * 0.16),
                             location: 1.0
                         )
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 ),
-                lineWidth: 1.0
+                lineWidth: 1.0 + pulseBoost * 0.35
             )
             .allowsHitTesting(false)
     }

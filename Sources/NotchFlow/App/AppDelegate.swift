@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cancellables = Set<AnyCancellable>()
 
     private var toggleVisibilityItem: NSMenuItem?
+    private var hideInFullScreenItem: NSMenuItem?
     private var lyricsSingleLineItem: NSMenuItem?
     private var lyricsTwoLineItem: NSMenuItem?
     private var lyricsOffItem: NSMenuItem?
@@ -55,6 +56,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         visibilityItem.target = self
         self.toggleVisibilityItem = visibilityItem
         menu.addItem(visibilityItem)
+
+        let fullScreenItem = NSMenuItem(title: "Hide in Full Screen", action: #selector(toggleHideInFullScreen), keyEquivalent: "")
+        fullScreenItem.target = self
+        fullScreenItem.state = notchState.hideInFullScreen ? .on : .off
+        self.hideInFullScreenItem = fullScreenItem
+        menu.addItem(fullScreenItem)
 
         menu.addItem(.separator())
 
@@ -157,6 +164,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
+        notchState.$hideInFullScreen
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] hideFS in
+                self?.hideInFullScreenItem?.state = hideFS ? .on : .off
+            }
+            .store(in: &cancellables)
+
         notchState.$liveLyricsStyle
             .receive(on: DispatchQueue.main)
             .sink { [weak self] style in
@@ -215,6 +229,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleIslandVisibility() {
         notchState.isVisible.toggle()
+    }
+
+    @objc private func toggleHideInFullScreen() {
+        notchState.hideInFullScreen.toggle()
     }
 
     @objc private func setLyricsSingleLine() {

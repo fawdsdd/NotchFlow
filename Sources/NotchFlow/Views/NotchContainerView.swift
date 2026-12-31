@@ -9,6 +9,12 @@ struct NotchContainerView: View {
     @State private var startBloomScale: CGFloat = 1.0
     @State private var startRippleOpacity: Double = 0.0
     @State private var startRippleColor: Color = .pink
+    @State private var expandedContentRevealed: Bool = false
+    @State private var expansionSweepProgress: CGFloat = -0.35
+    @State private var expansionSweepOpacity: Double = 0.0
+    @State private var rimBloomPulse: Double = 0.0
+    @State private var revealWorkItem: DispatchWorkItem?
+    @State private var pulseFadeWorkItem: DispatchWorkItem?
 
     private var dynamicAccent: Color {
         if state.isDragTargeted {
@@ -48,18 +54,34 @@ struct NotchContainerView: View {
     }
 
     var body: some View {
-        let size = state.isExpanded ? state.expandedSize : state.compactSize
-        let topCorner: CGFloat = state.isExpanded ? 18 : 10
-        let bottomCorner: CGFloat = state.isExpanded ? 26 : 16
+        // 3-Stage Dynamic Island Morphing:
+        // 1. Idle / Collapsed (pure #000000 hardware-notch fusion)
+        // 2. Hover / Magnetic Peek (+14pt width, +4pt height tactile stretch)
+        // 3. Expanded (zero-lag 120fps interruptible bloom with gentle overshoot)
+        let isPeeking = !state.isExpanded && state.isHoverPeeking && !reduceMotion
+        let size: CGSize = {
+            if state.isExpanded {
+                return state.expandedSize
+            }
+            if isPeeking {
+                return CGSize(
+                    width: state.compactSize.width + 14,
+                    height: state.compactSize.height + 4
+                )
+            }
+            return state.compactSize
+        }()
+
+        let topCorner: CGFloat = state.isExpanded ? 24 : (isPeeking ? 14 : 12)
+        let bottomCorner: CGFloat = state.isExpanded ? 38 : (isPeeking ? 24 : (state.hasBelowNotchStrip ? 23 : 20))
         let shape = NotchShape(topCornerRadius: topCorner, bottomCornerRadius: bottomCorner)
 
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                // Layered Liquid Glass shell
+                // Layered Liquid Glass shell (persistent NSVisualEffectView eliminates frame-0 allocation hitch)
                 ZStack {
-                    if state.isExpanded {
-                        VibrantGlassBackdrop(material: .hudWindow, blendingMode: .behindWindow)
-                    }
+                    VibrantGlassBackdrop(material: .hudWindow, blendingMode: .behindWindow)
+                        .opacity(state.isExpanded ? 1.0 : 0.0)
 
                     // Pure pitch-black physical camera notch fusion -> smoked Liquid Glass below
                     LinearGradient(
@@ -72,7 +94,7 @@ struct NotchContainerView: View {
                             ]
                             : [
                                 .init(color: Color.black, location: 0.0),
-                                .init(color: Color.black.opacity(0.97), location: 1.0)
+                                .init(color: Color.black.opacity(0.98), location: 1.0)
                             ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -84,7 +106,13 @@ struct NotchContainerView: View {
                             secondaryColor: secondaryAmbientAccent,
                             isActive: state.isExpanded
                         )
-                        .opacity(0.75)
+                        .opacity(expandedContentRevealed ? 0.72 : 0.0)
+                        .animation(.easeOut(duration: 0.22), value: expandedContentRevealed)
+
+                        // Subtle high-tech architectural micro-dot matrix
+                        TechMicroGridOverlay()
+                            .opacity(expandedContentRevealed ? 1.0 : 0.0)
+                            .animation(.easeOut(duration: 0.24), value: expandedContentRevealed)
                     } else if state.isDragTargeted || state.shouldShowExternalAudioBar {
                         RadialGradient(
                             colors: [dynamicAccent.opacity(0.10), .clear],
@@ -92,6 +120,26 @@ struct NotchContainerView: View {
                             startRadius: 4,
                             endRadius: 140
                         )
+                    }
+
+                    // High-tech single-pass Liquid Glass horizon light sweep on expansion
+                    if expansionSweepOpacity > 0.01 && !reduceMotion {
+                        GeometryReader { geo in
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0.0),
+                                    .init(color: Color(red: 0.56, green: 0.85, blue: 1.0).opacity(0.14 * expansionSweepOpacity), location: 0.35),
+                                    .init(color: Color.white.opacity(0.24 * expansionSweepOpacity), location: 0.50),
+                                    .init(color: Color(red: 0.56, green: 0.85, blue: 1.0).opacity(0.10 * expansionSweepOpacity), location: 0.65),
+                                    .init(color: .clear, location: 1.0)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            .frame(height: 84)
+                            .offset(y: expansionSweepProgress * geo.size.height)
+                        }
+                        .allowsHitTesting(false)
                     }
 
                     // Brief elastic bloom aura when audio starts playing
@@ -111,47 +159,65 @@ struct NotchContainerView: View {
                         shape: shape,
                         accentColor: dynamicAccent,
                         isHighlighted: state.isDragTargeted,
-                        isExpanded: state.isExpanded
+                        isExpanded: state.isExpanded,
+                        isPeeking: isPeeking,
+                        bloomPulse: rimBloomPulse
                     )
                 )
                 .shadow(
-                    color: Color.black.opacity(state.isExpanded ? 0.58 : 0.28),
-                    radius: state.isExpanded ? 22 : 6,
+                    color: Color.black.opacity(state.isExpanded ? 0.58 : (isPeeking ? 0.36 : 0.28)),
+                    radius: state.isExpanded ? 24 : (isPeeking ? 10 : 6),
                     x: 0,
-                    y: state.isExpanded ? 10 : 2
+                    y: state.isExpanded ? 11 : (isPeeking ? 3.5 : 2)
                 )
 
-                if state.isExpanded {
-                    ExpandedNotchView(state: state)
+                // Inner content clipped cleanly to the morphing NotchShape (pure GPU transforms, zero blur lag)
+                ZStack(alignment: .top) {
+                    if state.isExpanded {
+                        ExpandedNotchView(state: state)
+                            .padding(.horizontal, 24)
+                            .padding(.bottom, 6)
+                            .frame(width: state.expandedSize.width, height: state.expandedSize.height, alignment: .top)
+                            .compositingGroup()
+                            .opacity(expandedContentRevealed || reduceMotion ? 1 : 0)
+                            .scaleEffect(expandedContentRevealed || reduceMotion ? 1.0 : 0.965, anchor: .top)
+                            .offset(y: expandedContentRevealed || reduceMotion ? 0 : -6)
+                    } else {
+                        CompactNotchView(
+                            state: state,
+                            music: state.musicService,
+                            universalMedia: state.universalMediaService,
+                            lyrics: state.lyricsService,
+                            shelf: state.fileShelfService,
+                            utilities: state.utilitiesService,
+                            timerService: state.timerService,
+                            ledService: state.ledService,
+                            hudService: state.hudService,
+                            marketService: state.marketService
+                        )
                         .padding(.horizontal, topCorner)
-                        .transition(reduceMotion ? .opacity : .liquidMorph)
-                } else {
-                    CompactNotchView(
-                        state: state,
-                        music: state.musicService,
-                        universalMedia: state.universalMediaService,
-                        lyrics: state.lyricsService,
-                        shelf: state.fileShelfService,
-                        utilities: state.utilitiesService,
-                        timerService: state.timerService,
-                        ledService: state.ledService,
-                        hudService: state.hudService
-                    )
-                    .padding(.horizontal, topCorner)
-                    .transition(.opacity)
+                        .scaleEffect(isPeeking ? 1.018 : 1.0, anchor: .top)
+                        .transition(.opacity)
+                    }
                 }
+                .frame(width: size.width, height: size.height, alignment: .top)
+                .clipShape(shape)
             }
             .frame(width: size.width, height: size.height)
             // Elastic start bloom + damped stop micro-vibration right on the Dynamic Island
             .scaleEffect(startBloomScale, anchor: .top)
             .modifier(VibrationShakeEffect(shakes: stopShakeCount, amplitude: reduceMotion ? 0 : 5.5))
-            .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.fluid, value: state.isExpanded)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.notchMorph, value: state.isExpanded)
+            .animation(reduceMotion ? .easeOut(duration: 0.12) : NotchSpring.magneticPeek, value: state.isHoverPeeking)
             .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.shouldShowCompactLyricBar)
             .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.shouldShowExternalAudioBar)
             .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.liveLyricsStyle)
             .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.hasActiveHUD)
             .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.ledService.isEnabled)
             .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.hasBelowNotchStrip)
+            .onChange(of: state.isExpanded) { _, expanded in
+                choreographExpandedContent(expanded)
+            }
             .onReceive(state.universalMediaService.transitionPublisher) { transition in
                 handleAudioTransition(transition)
             }
@@ -163,6 +229,57 @@ struct NotchContainerView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .preferredColorScheme(.dark)
+    }
+
+    private func choreographExpandedContent(_ expanded: Bool) {
+        revealWorkItem?.cancel()
+        revealWorkItem = nil
+        pulseFadeWorkItem?.cancel()
+        pulseFadeWorkItem = nil
+
+        if expanded {
+            if reduceMotion {
+                expandedContentRevealed = true
+                return
+            }
+
+            // 1. Trigger single-pass high-tech Liquid Glass horizon light sweep + specular rim pulse
+            expansionSweepProgress = -0.25
+            expansionSweepOpacity = 1.0
+            withAnimation(.easeOut(duration: 0.16)) {
+                rimBloomPulse = 1.0
+            }
+            withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.44)) {
+                expansionSweepProgress = 1.15
+            }
+
+            let pulseFade = DispatchWorkItem {
+                withAnimation(.easeOut(duration: 0.28)) {
+                    rimBloomPulse = 0.0
+                    expansionSweepOpacity = 0.0
+                }
+            }
+            pulseFadeWorkItem = pulseFade
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: pulseFade)
+
+            // 2. Choreographed pure-GPU content reveal 45ms after shell starts blooming
+            expandedContentRevealed = false
+            let item = DispatchWorkItem {
+                guard state.isExpanded else { return }
+                withAnimation(NotchSpring.fluid) {
+                    expandedContentRevealed = true
+                }
+            }
+            revealWorkItem = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.045, execute: item)
+        } else {
+            // Immediate interruptible fade-out so collapse reverses cleanly at 120fps
+            withAnimation(.easeOut(duration: 0.09)) {
+                expandedContentRevealed = false
+                rimBloomPulse = 0.0
+                expansionSweepOpacity = 0.0
+            }
+        }
     }
 
     private func handleAudioTransition(_ transition: AudioPlaybackTransition) {
