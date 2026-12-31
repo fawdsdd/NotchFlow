@@ -181,9 +181,16 @@ final class TimerCountdownService: ObservableObject {
         timers.insert(timer, at: 0)
     }
 
-    /// Starts (or replaces) a Pomodoro timer with any user-dialed duration (1...60 minutes).
+    func nextRandomColor() -> TimerPresetColor {
+        let lastColor = timers.first?.color
+        let candidates = TimerPresetColor.allCases.filter { $0 != lastColor }
+        return candidates.randomElement() ?? TimerPresetColor.allCases.randomElement() ?? .cyan
+    }
+
+    /// Starts (or replaces) a Pomodoro timer with any user-dialed duration (1...60 minutes) and a random accent color.
     func startPomodoro(minutes: Int, cycle: Int = 1) {
         let clamped = max(1, min(60, minutes))
+        let chosenColor = nextRandomColor()
         timers.removeAll { $0.isPomodoro }
         let dur = TimeInterval(clamped * 60)
         let phase: PomodoroPhase = clamped <= 10 ? .shortBreak : .focus
@@ -195,7 +202,7 @@ final class TimerCountdownService: ObservableObject {
             remainingSeconds: dur,
             isRunning: true,
             endDate: Date().addingTimeInterval(dur),
-            color: phase == .shortBreak ? .cyan : .coral,
+            color: chosenColor,
             isPomodoro: true,
             pomodoroPhase: phase,
             pomodoroCycle: cycle
@@ -214,7 +221,6 @@ final class TimerCountdownService: ObservableObject {
         timers[idx].totalDuration = dur
         timers[idx].remainingSeconds = dur
         timers[idx].pomodoroPhase = phase
-        timers[idx].color = phase == .shortBreak ? .cyan : .coral
         timers[idx].endDate = wasRunning ? Date().addingTimeInterval(dur) : nil
     }
 

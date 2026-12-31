@@ -28,20 +28,13 @@ struct FocusHubView: View {
     @State private var pomodoroMinutes: Int = 25
     @State private var isScrubbingPomodoro: Bool = false
 
-    // Custom timer inputs
-    @State private var customTimerLabel: String = ""
-    @State private var customMinutes: Int = 10
-    @State private var customTimerColor: TimerPresetColor = .cyan
-
-    // New Days-Left event inputs
+    // New Days-Left event inputs (random futuristic accent color auto-assigned)
     @State private var eventTitle: String = ""
     @State private var eventEmoji: String = "✈️"
     @State private var eventDate: Date = Calendar.current.date(byAdding: .day, value: 14, to: Date()) ?? Date()
-    @State private var eventColor: TimerPresetColor = .coral
     @State private var pinNewEventToNotch: Bool = true
 
     private let quickEmojis = ["✈️", "🎂", "🎓", "🚀", "🎉", "❤️", "🏖️", "🎯"]
-    private let quickMinutePresets = [1, 5, 10, 15, 30]
 
     var body: some View {
         VStack(spacing: 10) {
@@ -185,14 +178,7 @@ struct FocusHubView: View {
                         .buttonStyle(TactileSpringButtonStyle(scale: 0.93))
                         .help("Reset back to 25 minutes")
                     } else if let pomo = activePomo, pomo.isRunning && !isScrubbingPomodoro {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(pomo.color.color)
-                                .frame(width: 5.5, height: 5.5)
-                            Text("LIVE")
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                .foregroundColor(.white.opacity(0.75))
-                        }
+                        MetalBadge(text: "LIVE", preset: .gold, dotColor: pomo.color.color)
                     } else {
                         Text(isScrubbingPomodoro ? "\(pomodoroMinutes) min" : "Hold ring")
                             .font(.system(size: 9.5, weight: .medium, design: .rounded))
@@ -265,18 +251,19 @@ struct FocusHubView: View {
                     Button(action: {
                         timerService.startPomodoro(minutes: pomodoroMinutes)
                     }) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "play.fill")
-                                .font(.system(size: 9, weight: .bold))
-                            Text("Start \(pomodoroMinutes)m Focus")
-                                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                .contentTransition(.numericText())
+                        MetalFx(preset: .gold, variant: .button, strength: 0.88, innerShadow: true) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 9, weight: .bold))
+                                Text("Start \(pomodoroMinutes)m Focus")
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    .contentTransition(.numericText())
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6.5)
+                            .foregroundColor(.black.opacity(0.92))
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6.5)
-                        .background(Color.white.opacity(0.92))
-                        .foregroundColor(.black)
-                        .clipShape(Capsule())
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
                 }
@@ -286,358 +273,331 @@ struct FocusHubView: View {
             .frame(width: 244)
             .frame(maxHeight: .infinity)
             .liquidGlassSurface(cornerRadius: 16, tint: .white, tintOpacity: 0.045)
+            .borderBeam(
+                size: .md,
+                colorVariant: .sunset,
+                strength: isScrubbingPomodoro ? 0.85 : 0.70,
+                active: (activePomo?.isRunning == true) || isScrubbingPomodoro,
+                cornerRadius: 19,
+                duration: 4.8
+            )
 
-            // Right: Active Timers + Compact Quick/Custom Timer bar
-            VStack(alignment: .leading, spacing: 8) {
-                // Active Timers Section
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack {
-                        Text("Active Timers")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+            // Right: Clean full-height Active Timers column (no bottom-right clutter)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Active Timers")
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundColor(.white.opacity(0.88))
+                    Spacer()
+                    Text("STAYS LIVE BESIDE NOTCH")
+                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundColor(Color(red: 0.66, green: 0.88, blue: 1.0).opacity(0.46))
+                }
+
+                if timerService.timers.isEmpty {
+                    VStack(spacing: 9) {
+                        ZStack {
+                            Circle()
+                                .stroke(Color(red: 0.62, green: 0.88, blue: 1.0).opacity(0.24), style: StrokeStyle(lineWidth: 0.9, dash: [3, 4]))
+                                .frame(width: 52, height: 52)
+                            Circle()
+                                .fill(Color.white.opacity(0.06))
+                                .overlay(Circle().strokeBorder(Color(red: 0.74, green: 0.92, blue: 1.0).opacity(0.24), lineWidth: 0.8))
+                                .frame(width: 38, height: 38)
+                            Image(systemName: "timer")
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundColor(Color(red: 0.68, green: 0.90, blue: 1.0).opacity(0.76))
+                        }
+                        Text("No active timers")
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
                             .foregroundColor(.white.opacity(0.86))
-                        Spacer()
-                        Text("Stays live beside notch")
-                            .font(.system(size: 9.5))
-                            .foregroundColor(.white.opacity(0.42))
+                        Text("Hold & drag the Pomodoro clock dial to pick any duration (1–60m). Each timer gets a fresh color automatically.")
+                            .font(.system(size: 10.5))
+                            .foregroundColor(.white.opacity(0.48))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 24)
                     }
-
-                    if timerService.timers.isEmpty {
-                        VStack(spacing: 6) {
-                            ZStack {
-                                Circle()
-                                    .fill(Color.white.opacity(0.06))
-                                    .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.8))
-                                    .frame(width: 34, height: 34)
-                                Image(systemName: "timer")
-                                    .font(.system(size: 15, weight: .medium))
-                                    .foregroundColor(.white.opacity(0.48))
-                            }
-                            Text("No active timers")
-                                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                                .foregroundColor(.white.opacity(0.82))
-                            Text("Hold & drag the Pomodoro clock dial to set any focus duration (1–60m), or launch a quick timer below.")
-                                .font(.system(size: 10))
-                                .foregroundColor(.white.opacity(0.45))
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, 18)
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .liquidGlassSurface(cornerRadius: 14, tint: .white, tintOpacity: 0.035)
-                    } else {
-                        ScrollView(.vertical, showsIndicators: false) {
-                            LazyVStack(spacing: 6) {
-                                ForEach(timerService.timers) { timer in
-                                    TimerRowCard(
-                                        timer: timer,
-                                        onToggle: { timerService.toggleTimer(timer.id) },
-                                        onReset: { timerService.resetTimer(timer.id) },
-                                        onDelete: { timerService.removeTimer(timer.id) }
-                                    )
-                                }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .liquidGlassSurface(cornerRadius: 15, tint: .cyan, tintOpacity: 0.035)
+                } else {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVStack(spacing: 7) {
+                            ForEach(timerService.timers) { timer in
+                                TimerRowCard(
+                                    timer: timer,
+                                    onToggle: { timerService.toggleTimer(timer.id) },
+                                    onReset: { timerService.resetTimer(timer.id) },
+                                    onDelete: { timerService.removeTimer(timer.id) }
+                                )
                             }
                         }
-                        .frame(maxHeight: .infinity)
                     }
+                    .frame(maxHeight: .infinity)
                 }
-                .frame(maxHeight: .infinity)
-
-                // Compact Quick & Custom Timer bar
-                VStack(spacing: 6.5) {
-                    HStack(spacing: 5) {
-                        ForEach(quickMinutePresets, id: \.self) { mins in
-                            Button(action: {
-                                timerService.addTimer(label: "\(mins)m Timer", minutes: mins, color: customTimerColor)
-                            }) {
-                                Text("+\(mins)m")
-                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 4.5)
-                                    .background(Color.white.opacity(0.08))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 7.5, style: .continuous)
-                                            .strokeBorder(Color.white.opacity(0.11), lineWidth: 0.7)
-                                    )
-                                    .foregroundColor(.white.opacity(0.88))
-                                    .clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
-                            }
-                            .buttonStyle(TactileSpringButtonStyle(scale: 0.94))
-                        }
-
-                        HStack(spacing: 4.5) {
-                            ForEach(TimerPresetColor.allCases) { swatch in
-                                let selected = (customTimerColor == swatch)
-                                Button(action: {
-                                    withAnimation(NotchSpring.snappy) {
-                                        customTimerColor = swatch
-                                    }
-                                }) {
-                                    Circle()
-                                        .fill(swatch.color.opacity(selected ? 0.95 : 0.62))
-                                        .frame(width: 9.5, height: 9.5)
-                                        .padding(2)
-                                        .overlay(
-                                            Circle()
-                                                .strokeBorder(Color.white.opacity(selected ? 0.85 : 0), lineWidth: 1.1)
-                                        )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.leading, 4)
-                    }
-
-                    HStack(spacing: 6) {
-                        TextField("Custom timer label (e.g. Tea)", text: $customTimerLabel)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 11))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 5)
-                            .background(Color.black.opacity(0.28))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.75)
-                            )
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-
-                        HStack(spacing: 3) {
-                            Button(action: { customMinutes = max(1, customMinutes - 1) }) {
-                                Image(systemName: "minus")
-                                    .font(.system(size: 8.5, weight: .bold))
-                                    .frame(width: 19, height: 19)
-                                    .background(Color.white.opacity(0.09))
-                                    .clipShape(Circle())
-                            }
-                            .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
-
-                            Text("\(customMinutes)m")
-                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                                .frame(minWidth: 28)
-
-                            Button(action: { customMinutes = min(180, customMinutes + 1) }) {
-                                Image(systemName: "plus")
-                                    .font(.system(size: 8.5, weight: .bold))
-                                    .frame(width: 19, height: 19)
-                                    .background(Color.white.opacity(0.09))
-                                    .clipShape(Circle())
-                            }
-                            .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
-                        }
-                        .padding(.horizontal, 3)
-                        .padding(.vertical, 2)
-                        .background(Color.black.opacity(0.22))
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.09), lineWidth: 0.7))
-                        .clipShape(Capsule())
-                        .foregroundColor(.white.opacity(0.92))
-
-                        Button(action: {
-                            timerService.addTimer(
-                                label: customTimerLabel,
-                                minutes: customMinutes,
-                                color: customTimerColor
-                            )
-                            customTimerLabel = ""
-                        }) {
-                            HStack(spacing: 4) {
-                                Image(systemName: "play.fill")
-                                    .font(.system(size: 8.5, weight: .bold))
-                                Text("Add")
-                                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 5.5)
-                            .background(Color.white.opacity(0.92))
-                            .foregroundColor(.black)
-                            .clipShape(Capsule())
-                        }
-                        .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
-                    }
-                }
-                .padding(9)
-                .liquidGlassSurface(cornerRadius: 14, tint: .white, tintOpacity: 0.045)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
-    // MARK: - 2. "___ Days Left" Special Event Countdowns
+    // MARK: - 2. Futuristic Apple-Style "Days Left" Spatial Countdowns
 
     private var eventsBody: some View {
         HStack(spacing: 12) {
-            // Left: Add Special Event form
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Add Special Countdown")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundColor(.white.opacity(0.9))
+            // Left: Sleek Futuristic Apple Countdown Composer
+            VStack(alignment: .leading, spacing: 9) {
+                HStack {
+                    MetalText(
+                        text: "NEW MILESTONE",
+                        preset: .chromatic,
+                        size: 9.5,
+                        weight: .bold,
+                        tracking: 1.3
+                    )
+                    Spacer()
+                    MetalBadge(text: "HORIZON", preset: .silver)
+                }
 
-                HStack(spacing: 6) {
-                    Text(eventEmoji)
-                        .font(.system(size: 17))
-                        .frame(width: 28, height: 28)
-                        .background(Color.white.opacity(0.08))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 7.5, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.7)
-                        )
-                        .clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
+                // Orbital Emoji Emblem + Obsidian Capsule Event Title Field
+                HStack(spacing: 7) {
+                    ZStack {
+                        Circle()
+                            .fill(Color(red: 0.02, green: 0.035, blue: 0.07).opacity(0.68))
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(
+                                        LinearGradient(
+                                            colors: [Color(red: 0.72, green: 0.92, blue: 1.0).opacity(0.42), Color.white.opacity(0.08)],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        ),
+                                        lineWidth: 0.85
+                                    )
+                            )
+                            .frame(width: 32, height: 32)
+                        Text(eventEmoji)
+                            .font(.system(size: 16))
+                    }
 
                     TextField("Event name (e.g. Japan Trip)", text: $eventTitle)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
                         .foregroundColor(.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 6)
-                        .background(Color.black.opacity(0.28))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6.5)
+                        .background(Color(red: 0.02, green: 0.035, blue: 0.07).opacity(0.58))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.75)
+                            Capsule()
+                                .strokeBorder(
+                                    LinearGradient(
+                                        colors: [Color(red: 0.72, green: 0.92, blue: 1.0).opacity(0.24), Color.white.opacity(0.08)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    lineWidth: 0.8
+                                )
                         )
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .clipShape(Capsule())
                 }
 
-                // Quick Emoji Strip
+                // Floating Apple Squircle Emoji Strip
                 HStack(spacing: 4) {
                     ForEach(quickEmojis, id: \.self) { em in
                         let selected = (eventEmoji == em)
-                        Button(action: { eventEmoji = em }) {
+                        Button(action: {
+                            withAnimation(NotchSpring.snappy) {
+                                eventEmoji = em
+                            }
+                        }) {
                             Text(em)
                                 .font(.system(size: 13))
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 3.5)
-                                .background(selected ? Color.white.opacity(0.16) : Color.white.opacity(0.04))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 6.5, style: .continuous)
-                                        .strokeBorder(Color.white.opacity(selected ? 0.28 : 0.06), lineWidth: 0.7)
+                                .padding(.vertical, 4)
+                                .background(
+                                    selected
+                                        ? Color(red: 0.56, green: 0.88, blue: 1.0).opacity(0.18)
+                                        : Color.white.opacity(0.04)
                                 )
-                                .clipShape(RoundedRectangle(cornerRadius: 6.5, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .strokeBorder(
+                                            selected
+                                                ? Color(red: 0.72, green: 0.94, blue: 1.0).opacity(0.55)
+                                                : Color.white.opacity(0.07),
+                                            lineWidth: 0.75
+                                        )
+                                )
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
-                        .buttonStyle(TactileSpringButtonStyle(scale: 0.94))
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.93))
                     }
                 }
 
-                // Target Date Picker
-                HStack {
-                    Text("Target Date")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundColor(.white.opacity(0.62))
-                    Spacer()
-                    DatePicker("", selection: $eventDate, displayedComponents: .date)
-                        .labelsHidden()
-                        .datePickerStyle(.field)
-                        .colorScheme(.dark)
-                        .scaleEffect(0.92, anchor: .trailing)
-                }
-
-                HStack {
-                    HStack(spacing: 6) {
-                        ForEach(TimerPresetColor.allCases) { swatch in
-                            let selected = (eventColor == swatch)
-                            Button(action: {
-                                withAnimation(NotchSpring.snappy) {
-                                    eventColor = swatch
-                                }
-                            }) {
-                                Circle()
-                                    .fill(swatch.color.opacity(selected ? 0.95 : 0.65))
-                                    .frame(width: 10.5, height: 10.5)
-                                    .padding(2.5)
-                                    .overlay(
-                                        Circle()
-                                            .strokeBorder(Color.white.opacity(selected ? 0.85 : 0), lineWidth: 1.2)
-                                    )
-                            }
-                            .buttonStyle(.plain)
-                        }
+                // Target Date Capsule + Sleek Tactile Pin-to-Notch Pill (no old checkbox!)
+                HStack(spacing: 6) {
+                    HStack(spacing: 5) {
+                        Text("DATE")
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .tracking(0.8)
+                            .foregroundColor(Color(red: 0.66, green: 0.88, blue: 1.0).opacity(0.62))
+                        DatePicker("", selection: $eventDate, displayedComponents: .date)
+                            .labelsHidden()
+                            .datePickerStyle(.field)
+                            .colorScheme(.dark)
+                            .scaleEffect(0.88, anchor: .leading)
                     }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
+                    .background(Color(red: 0.02, green: 0.035, blue: 0.07).opacity(0.54))
+                    .overlay(Capsule().strokeBorder(Color(red: 0.70, green: 0.90, blue: 1.0).opacity(0.18), lineWidth: 0.75))
+                    .clipShape(Capsule())
 
-                    Spacer()
+                    Spacer(minLength: 0)
 
-                    Toggle("Pin to Notch", isOn: $pinNewEventToNotch)
-                        .toggleStyle(.checkbox)
-                        .font(.system(size: 10))
-                        .foregroundColor(.white.opacity(0.75))
+                    Button(action: {
+                        withAnimation(NotchSpring.snappy) {
+                            pinNewEventToNotch.toggle()
+                        }
+                    }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: pinNewEventToNotch ? "pin.fill" : "pin")
+                                .font(.system(size: 9, weight: .semibold))
+                            Text("Pin")
+                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5.5)
+                        .background(
+                            pinNewEventToNotch
+                                ? Color(red: 0.50, green: 0.86, blue: 1.0).opacity(0.18)
+                                : Color.white.opacity(0.06)
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(
+                                    pinNewEventToNotch
+                                        ? Color(red: 0.68, green: 0.92, blue: 1.0).opacity(0.45)
+                                        : Color.white.opacity(0.10),
+                                    lineWidth: 0.75
+                                )
+                        )
+                        .foregroundColor(pinNewEventToNotch ? Color(red: 0.78, green: 0.95, blue: 1.0) : .white.opacity(0.55))
+                        .clipShape(Capsule())
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.94))
+                    .help("Pin countdown to collapsed notch")
                 }
 
+                Spacer(minLength: 0)
+
+                // Liquid-Metal Chromatic Create Button
                 let isDisabled = eventTitle.trimmingCharacters(in: .whitespaces).isEmpty
                 Button(action: {
+                    let randomColor = TimerPresetColor.allCases.randomElement() ?? .cyan
                     timerService.addEvent(
                         title: eventTitle,
                         emoji: eventEmoji,
                         targetDate: eventDate,
-                        color: eventColor,
+                        color: randomColor,
                         pinToNotch: pinNewEventToNotch
                     )
                     eventTitle = ""
                 }) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "plus.circle.fill")
-                        Text("Add Days Left Event")
+                    if isDisabled {
+                        HStack(spacing: 5) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 9.5, weight: .bold))
+                            Text("Add Countdown")
+                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .background(Color.white.opacity(0.07))
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.7))
+                        .foregroundColor(.white.opacity(0.36))
+                        .clipShape(Capsule())
+                    } else {
+                        MetalFx(preset: .chromatic, variant: .button, strength: 0.88, innerShadow: true) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                Text("Add Countdown")
+                                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 7)
+                            .foregroundColor(.black.opacity(0.92))
+                        }
+                        .contentShape(Capsule())
                     }
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 7)
-                    .background(isDisabled ? Color.white.opacity(0.08) : Color.white.opacity(0.92))
-                    .foregroundColor(isDisabled ? .white.opacity(0.35) : .black)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 }
-                .buttonStyle(TactileSpringButtonStyle(scale: 0.97))
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
                 .disabled(isDisabled)
-
-                Spacer(minLength: 0)
             }
-            .padding(10)
-            .liquidGlassSurface(cornerRadius: 13, tint: .white, tintOpacity: 0.045)
-            .frame(width: 268)
+            .padding(11)
+            .frame(width: 266)
+            .frame(maxHeight: .infinity)
+            .liquidGlassSurface(cornerRadius: 16, tint: .cyan, tintOpacity: 0.045)
 
-            // Right: Countdown Events List
+            // Right: Futuristic Apple Spatial Countdowns Column
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Your Countdowns (\(timerService.events.count))")
+                HStack(spacing: 6) {
+                    Text("Days Left")
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundColor(.white.opacity(0.86))
+                        .foregroundColor(.white.opacity(0.90))
+                    MetalBadge(text: "\(timerService.events.count)", preset: .silver)
                     Spacer()
-                    Text("Pin 1 to peek on notch")
-                        .font(.system(size: 9.5))
-                        .foregroundColor(.white.opacity(0.42))
+                    Text("PIN 1 TO PEEK ON NOTCH")
+                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundColor(Color(red: 0.66, green: 0.88, blue: 1.0).opacity(0.46))
                 }
 
                 if timerService.events.isEmpty {
-                    VStack(spacing: 8) {
+                    VStack(spacing: 9) {
                         ZStack {
                             Circle()
+                                .stroke(Color(red: 0.62, green: 0.88, blue: 1.0).opacity(0.24), style: StrokeStyle(lineWidth: 0.9, dash: [3, 4]))
+                                .frame(width: 52, height: 52)
+                            Circle()
                                 .fill(Color.white.opacity(0.06))
-                                .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.8))
-                                .frame(width: 40, height: 40)
+                                .overlay(Circle().strokeBorder(Color(red: 0.74, green: 0.92, blue: 1.0).opacity(0.24), lineWidth: 0.8))
+                                .frame(width: 38, height: 38)
                             Image(systemName: "calendar.badge.clock")
-                                .font(.system(size: 17, weight: .medium))
-                                .foregroundColor(.white.opacity(0.48))
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundColor(Color(red: 0.68, green: 0.90, blue: 1.0).opacity(0.76))
                         }
-                        Text("No special events yet")
+                        Text("No milestones scheduled")
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(.white.opacity(0.82))
-                        Text("Add trips, exams, birthdays, or launches to count down how many days are left.")
+                            .foregroundColor(.white.opacity(0.86))
+                        Text("Track trips, launches, exams, or birthdays with Apple-style spatial countdown cards pinned right beside your notch.")
                             .font(.system(size: 10.5))
-                            .foregroundColor(.white.opacity(0.45))
+                            .foregroundColor(.white.opacity(0.48))
                             .multilineTextAlignment(.center)
-                            .padding(.horizontal, 18)
+                            .padding(.horizontal, 22)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .liquidGlassSurface(cornerRadius: 13, tint: .white, tintOpacity: 0.035)
+                    .liquidGlassSurface(cornerRadius: 15, tint: .cyan, tintOpacity: 0.035)
                 } else {
                     ScrollView(.vertical, showsIndicators: false) {
-                        LazyVStack(spacing: 7) {
-                            ForEach(timerService.events) { event in
+                        LazyVStack(spacing: 8) {
+                            ForEach(Array(timerService.events.enumerated()), id: \.element.id) { idx, event in
                                 CountdownEventCard(
                                     event: event,
                                     onTogglePin: { timerService.togglePinEvent(event.id) },
                                     onDelete: { timerService.deleteEvent(event.id) }
                                 )
+                                .staggeredEntrance(index: idx)
                             }
                         }
+                        .padding(.vertical, 1)
                     }
+                    .frame(maxHeight: .infinity)
                 }
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -882,74 +842,196 @@ private struct CountdownEventCard: View {
     let onTogglePin: () -> Void
     let onDelete: () -> Void
 
+    @State private var isHovered: Bool = false
+
     private static let dateFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.dateStyle = .medium
+        f.dateFormat = "MMM d, yyyy"
         return f
     }()
 
+    /// Visual proximity fill on a 60-day spatial horizon (closer dates shine fuller).
+    private var horizonProgress: Double {
+        let d = event.daysLeft
+        if d <= 0 { return 1.0 }
+        return max(0.08, min(1.0, 1.0 - (Double(min(d, 60)) / 60.0)))
+    }
+
+    private var heroUnitCaption: String {
+        let d = event.daysLeft
+        if d == 0 { return "LIVE" }
+        if d == 1 { return "DAY LEFT" }
+        if d > 1 { return "DAYS LEFT" }
+        return abs(d) == 1 ? "DAY AGO" : "DAYS AGO"
+    }
+
     var body: some View {
-        HStack(spacing: 10) {
+        let accent = event.color.color
+
+        HStack(spacing: 11) {
+            // Left: Machined Circular Orbital Emoji Emblem
             ZStack {
-                RoundedRectangle(cornerRadius: 9.5, style: .continuous)
-                    .fill(Color.white.opacity(0.08))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 9.5, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.7)
+                Circle()
+                    .stroke(
+                        accent.opacity(event.isPinnedToNotch ? 0.55 : 0.25),
+                        style: StrokeStyle(lineWidth: 0.9, dash: [2.5, 3.5])
                     )
-                    .frame(width: 34, height: 34)
+                    .frame(width: 40, height: 40)
+
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [accent.opacity(0.22), Color(red: 0.02, green: 0.035, blue: 0.07).opacity(0.76)],
+                            center: .center,
+                            startRadius: 2,
+                            endRadius: 18
+                        )
+                    )
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.32), accent.opacity(0.25)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 0.8
+                            )
+                    )
+                    .frame(width: 32, height: 32)
+
                 Text(event.emoji)
-                    .font(.system(size: 17))
+                    .font(.system(size: 16))
             }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(event.title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.94))
-                    .lineLimit(1)
-                Text(Self.dateFormatter.string(from: event.targetDate))
-                    .font(.system(size: 10))
-                    .foregroundColor(.white.opacity(0.50))
+            // Center: Title, Monospaced Target Date & Horizon Proximity Bar
+            VStack(alignment: .leading, spacing: 3.5) {
+                HStack(spacing: 5) {
+                    Text(event.title)
+                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        .foregroundColor(.white.opacity(0.95))
+                        .lineLimit(1)
+
+                    if event.isPinnedToNotch {
+                        MetalBadge(text: "PINNED", preset: .silver, dotColor: accent)
+                    }
+                }
+
+                Text(Self.dateFormatter.string(from: event.targetDate).uppercased())
+                    .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundColor(Color(red: 0.70, green: 0.88, blue: 1.0).opacity(0.55))
+
+                // Sleek 2.5pt Apple optical proximity gauge
+                GeometryReader { geo in
+                    let fillW = max(8, geo.size.width * CGFloat(horizonProgress))
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.08))
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: [accent.opacity(0.85), Color.white.opacity(0.92)],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .frame(width: fillW)
+                            .shadow(color: accent.opacity(0.45), radius: 3)
+                    }
+                }
+                .frame(height: 2.5)
+                .frame(maxWidth: 120)
             }
 
-            Spacer()
+            Spacer(minLength: 6)
 
-            Text(event.daysLabel)
-                .font(.system(size: 13, weight: .bold, design: .rounded))
-                .foregroundColor(event.color.color)
+            // Right: Oversized Apple-Style Futuristic Day Counter Block
+            VStack(alignment: .trailing, spacing: 1) {
+                if event.daysLeft == 0 {
+                    MetalBadge(text: "TODAY", preset: .gold, dotColor: accent)
+                } else {
+                    Text("\(abs(event.daysLeft))")
+                        .font(.system(size: 21, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [.white, Color(red: 0.76, green: 0.92, blue: 1.0), accent],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .shadow(color: accent.opacity(0.32), radius: 5)
+                    Text(heroUnitCaption)
+                        .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                        .tracking(0.9)
+                        .foregroundColor(.white.opacity(0.52))
+                }
+            }
+            .padding(.trailing, 2)
 
-            HStack(spacing: 5) {
+            // Compact Circular Titanium-Glass Action Stack
+            VStack(spacing: 4) {
                 Button(action: onTogglePin) {
                     Image(systemName: event.isPinnedToNotch ? "pin.fill" : "pin")
-                        .font(.system(size: 10))
-                        .frame(width: 22, height: 22)
-                        .background(event.isPinnedToNotch ? Color.white.opacity(0.20) : Color.white.opacity(0.08))
-                        .foregroundColor(event.isPinnedToNotch ? .white : .white.opacity(0.60))
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .frame(width: 21, height: 21)
+                        .background(
+                            event.isPinnedToNotch
+                                ? Color(red: 0.56, green: 0.88, blue: 1.0).opacity(0.24)
+                                : Color.white.opacity(isHovered ? 0.11 : 0.06)
+                        )
+                        .overlay(
+                            Circle()
+                                .strokeBorder(
+                                    event.isPinnedToNotch
+                                        ? Color(red: 0.72, green: 0.94, blue: 1.0).opacity(0.45)
+                                        : Color.white.opacity(0.10),
+                                    lineWidth: 0.7
+                                )
+                        )
+                        .foregroundColor(event.isPinnedToNotch ? Color(red: 0.80, green: 0.96, blue: 1.0) : .white.opacity(0.62))
                         .clipShape(Circle())
                         .symbolEffect(.bounce, value: event.isPinnedToNotch)
                 }
-                .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
                 .help(event.isPinnedToNotch ? "Unpin from notch" : "Pin countdown to notch")
 
                 Button(action: onDelete) {
                     Image(systemName: "trash")
-                        .font(.system(size: 9.5))
-                        .frame(width: 22, height: 22)
-                        .background(Color.white.opacity(0.08))
-                        .foregroundColor(.white.opacity(0.60))
+                        .font(.system(size: 9, weight: .semibold))
+                        .frame(width: 21, height: 21)
+                        .background(Color.white.opacity(isHovered ? 0.11 : 0.05))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.08), lineWidth: 0.65))
+                        .foregroundColor(.white.opacity(isHovered ? 0.78 : 0.45))
                         .clipShape(Circle())
                 }
-                .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
+                .help("Delete countdown")
             }
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
         .liquidGlassSurface(
-            cornerRadius: 12,
-            tint: .white,
-            tintOpacity: event.isPinnedToNotch ? 0.065 : 0.04
+            cornerRadius: 13.5,
+            tint: accent,
+            tintOpacity: event.isPinnedToNotch ? 0.075 : 0.04,
+            accentBorder: event.isPinnedToNotch ? Color(red: 0.68, green: 0.92, blue: 1.0) : nil
         )
-        .cursorSpecularGlow(cornerRadius: 12, color: .white)
+        .borderBeam(
+            size: .sm,
+            colorVariant: .ocean,
+            strength: 0.68,
+            active: event.isPinnedToNotch,
+            cornerRadius: 16.5,
+            duration: 5.2
+        )
+        .cursorSpecularGlow(cornerRadius: 13.5, color: accent)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.15)) {
+                isHovered = hovering
+            }
+        }
     }
 }
 

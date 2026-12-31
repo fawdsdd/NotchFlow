@@ -40,16 +40,13 @@ struct ExpandedNotchView: View {
                     }
                     .animation(.easeInOut(duration: 0.32), value: state.activeTab)
 
-                    Text("NOTCHFLOW")
-                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                        .tracking(1.3)
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [.white, Color(red: 0.78, green: 0.90, blue: 1.0).opacity(0.84)],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
+                    MetalText(
+                        text: "NOTCHFLOW",
+                        preset: .chromatic,
+                        size: 10.5,
+                        weight: .bold,
+                        tracking: 1.4
+                    )
 
                     if state.utilitiesService.isKeepAwakeEnabled {
                         Image(systemName: "cup.and.saucer.fill")
@@ -59,35 +56,16 @@ struct ExpandedNotchView: View {
                     }
 
                     if let activeTimer = state.timerService.displayedNotchTimer {
-                        HStack(spacing: 3.5) {
-                            Circle()
-                                .fill(activeTimer.color.color)
-                                .frame(width: 4.5, height: 4.5)
-                            Text(activeTimer.formattedRemaining)
-                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                                .foregroundColor(.white.opacity(0.92))
-                        }
-                        .padding(.horizontal, 6.5)
-                        .padding(.vertical, 2)
-                        .background(activeTimer.color.color.opacity(0.18))
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(activeTimer.color.color.opacity(0.45), lineWidth: 0.65)
+                        MetalBadge(
+                            text: activeTimer.formattedRemaining,
+                            preset: .gold,
+                            dotColor: activeTimer.color.color
                         )
-                        .clipShape(Capsule())
                     } else {
-                        Text(state.activeTab.rawValue.uppercased())
-                            .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
-                            .tracking(0.8)
-                            .foregroundColor(Color(red: 0.66, green: 0.88, blue: 1.0).opacity(0.68))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1.5)
-                            .background(Color.white.opacity(0.055))
-                            .overlay(
-                                Capsule()
-                                    .strokeBorder(Color(red: 0.60, green: 0.88, blue: 1.0).opacity(0.20), lineWidth: 0.6)
-                            )
-                            .clipShape(Capsule())
+                        MetalBadge(
+                            text: state.activeTab.rawValue.uppercased(),
+                            preset: .silver
+                        )
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -332,6 +310,14 @@ struct ExpandedNotchView: View {
                         ),
                         lineWidth: 0.9
                     )
+            )
+            .borderBeam(
+                size: .line,
+                colorVariant: .ocean,
+                strength: 0.45,
+                active: state.isExpanded,
+                isCapsule: true,
+                duration: 7.5
             )
             .shadow(color: Color.black.opacity(0.36), radius: 12, x: 0, y: 4)
             .padding(.top, 4)

@@ -192,17 +192,17 @@ struct MusicLyricsView: View {
                     }
                     music.play()
                 }) {
-                    HStack(spacing: 4.5) {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 8.5, weight: .bold))
-                        Text("Resume Apple Music")
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    MetalFx(preset: .chromatic, variant: .button, strength: 0.88, innerShadow: true) {
+                        HStack(spacing: 4.5) {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 8.5, weight: .bold))
+                            Text("Resume Apple Music")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                        }
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 5)
+                        .foregroundColor(.black.opacity(0.92))
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4.5)
-                    .background(Color.white.opacity(0.90))
-                    .foregroundColor(.black)
-                    .clipShape(Capsule())
                     .contentShape(Capsule())
                 }
                 .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
@@ -675,23 +675,21 @@ struct MusicLyricsView: View {
                             music.openAppleMusic()
                         }
                     }) {
-                        ZStack {
-                            Circle()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [.white, Color(red: 0.86, green: 0.94, blue: 1.0)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                )
-                                .frame(width: 38, height: 38)
-                                .shadow(color: accent.opacity(0.42), radius: 9, y: 2)
+                        MetalFx(
+                            preset: .chromatic,
+                            variant: .circle,
+                            strength: 0.92,
+                            innerShadow: true,
+                            paused: !music.track.isPlaying
+                        ) {
                             Image(systemName: music.track.isPlaying ? "pause.fill" : "play.fill")
                                 .font(.system(size: 15, weight: .bold))
-                                .foregroundColor(.black)
+                                .foregroundColor(.black.opacity(0.92))
                                 .offset(x: music.track.isPlaying ? 0 : 1)
                                 .contentTransition(.symbolEffect(.replace))
+                                .frame(width: 38, height: 38)
                         }
+                        .contentShape(Circle())
                     }
                     .buttonStyle(TactileSpringButtonStyle(scale: 0.88))
 
@@ -723,6 +721,14 @@ struct MusicLyricsView: View {
                         )
                 )
                 .clipShape(Capsule())
+                .borderBeam(
+                    size: .line,
+                    colorVariant: .colorful,
+                    strength: 0.68,
+                    active: music.track.isPlaying,
+                    isCapsule: true,
+                    duration: 4.4
+                )
                 Spacer()
             }
 

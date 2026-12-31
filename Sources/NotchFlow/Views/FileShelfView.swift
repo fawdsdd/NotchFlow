@@ -240,6 +240,14 @@ struct FileShelfView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .borderBeam(
+            size: .md,
+            colorVariant: .colorful,
+            strength: 0.82,
+            active: isDropTargeted,
+            cornerRadius: 17,
+            duration: 3.2
+        )
         .onDrop(of: [.fileURL, .image, .text], isTargeted: $isDropTargeted) { providers in
             handleShelfDrop(providers: providers)
         }
@@ -328,6 +336,14 @@ struct FileShelfView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .borderBeam(
+                    size: .md,
+                    colorVariant: .colorful,
+                    strength: 0.85,
+                    active: isConvertDropTargeted || converter.isConverting,
+                    cornerRadius: 16,
+                    duration: 3.0
+                )
                 .onDrop(of: [.fileURL], isTargeted: $isConvertDropTargeted) { providers in
                     handleConverterDrop(providers: providers)
                 }

@@ -73,7 +73,7 @@ struct CompactNotchView: View {
             } else if ledService.isEnabled {
                 state.focusSubMode = .led
                 state.expand(tab: .focus)
-            } else if state.shouldShowExternalAudioBar || music.track.hasTrack {
+            } else if state.isAnyAudioPlaying {
                 state.expand(tab: .music)
             } else if timerService.displayedNotchTimer != nil {
                 state.focusSubMode = .timers

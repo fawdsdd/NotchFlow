@@ -12,10 +12,10 @@ enum LiveLyricsStyle: String, CaseIterable, Identifiable {
 
 enum NotchTab: String, CaseIterable, Identifiable {
     case music = "Music"
+    case clipboard = "Clipboard"
     case focus = "Focus"
     case shelf = "Files"
     case system = "System"
-    case clipboard = "Clipboard"
     case screenTime = "Screen"
     case currency = "Markets"
 
@@ -296,11 +296,20 @@ final class NotchState: ObservableObject {
         }
     }
 
+    var isAnyAudioPlaying: Bool {
+        musicService.track.isPlaying ||
+        universalMediaService.externalMedia.isPlaying ||
+        universalMediaService.isAnyAudioPlaying
+    }
+
     var onWillExpand: (() -> Void)?
 
     func expand(tab: NotchTab? = nil) {
         if let tab = tab {
             activeTab = tab
+        } else {
+            // When toggling the notch without an explicit target, open Clipboard if silent or Music if audio is playing
+            activeTab = isAnyAudioPlaying ? .music : .clipboard
         }
         // Synchronously size the NSPanel to its expanded canvas BEFORE the SwiftUI spring starts
         // so frame 0 has zero window-resize stutter or clipping.

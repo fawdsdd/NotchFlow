@@ -308,6 +308,14 @@ private struct ClipboardRowView: View {
             tintOpacity: isHovered ? 0.10 : 0.04,
             accentBorder: isHovered ? kindColor : nil
         )
+        .borderBeam(
+            size: .line,
+            colorVariant: .ocean,
+            strength: isRecentlyCopied ? 0.85 : 0.50,
+            active: isRecentlyCopied || isHovered,
+            cornerRadius: 14,
+            duration: 3.6
+        )
         .cursorSpecularGlow(cornerRadius: 11, color: kindColor)
         .contentShape(Rectangle())
         .scaleEffect(isHovered ? 1.008 : 1.0)

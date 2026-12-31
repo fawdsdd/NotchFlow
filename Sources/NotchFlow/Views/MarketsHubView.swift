@@ -279,19 +279,27 @@ struct MarketsHubView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
             } else {
-                ScrollView(.vertical, showsIndicators: false) {
-                    LazyVGrid(columns: columns, spacing: 8) {
-                        ForEach(Array(marketService.items.enumerated()), id: \.element.id) { idx, item in
-                            MarketTickerCard(
-                                item: item,
-                                onTogglePin: { marketService.togglePin(item.id) },
-                                onRemove: { marketService.removeItem(item.id) }
-                            )
-                            .staggeredEntrance(index: idx)
+                PullToRefreshContainer(
+                    isRefreshing: marketService.isRefreshing,
+                    dots: 6,
+                    spinSpeed: 58,
+                    accentColor: Color(red: 0.56, green: 0.88, blue: 1.0),
+                    onRefresh: { marketService.refreshAll() }
+                ) {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVGrid(columns: columns, spacing: 8) {
+                            ForEach(Array(marketService.items.enumerated()), id: \.element.id) { idx, item in
+                                MarketTickerCard(
+                                    item: item,
+                                    onTogglePin: { marketService.togglePin(item.id) },
+                                    onRemove: { marketService.removeItem(item.id) }
+                                )
+                                .staggeredEntrance(index: idx)
+                            }
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 12)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 12)
                 }
             }
         }
@@ -336,13 +344,10 @@ private struct MarketTickerCard: View {
                         .foregroundColor(.white)
                         .lineLimit(1)
 
-                    Text(item.kind == .crypto ? "CRYPTO" : "STOCK")
-                        .font(.system(size: 7.5, weight: .bold, design: .rounded))
-                        .padding(.horizontal, 4.5)
-                        .padding(.vertical, 1)
-                        .background(Color.white.opacity(0.09))
-                        .foregroundColor(.white.opacity(0.58))
-                        .clipShape(Capsule())
+                    MetalBadge(
+                        text: item.kind == .crypto ? "CRYPTO" : "STOCK",
+                        preset: item.kind == .crypto ? .gold : .silver
+                    )
                 }
 
                 Text(item.displayName)
@@ -416,6 +421,14 @@ private struct MarketTickerCard: View {
             cornerRadius: 12.5,
             tint: .white,
             tintOpacity: item.isPinnedToNotch ? 0.075 : 0.045
+        )
+        .borderBeam(
+            size: .sm,
+            colorVariant: .ocean,
+            strength: 0.68,
+            active: item.isPinnedToNotch,
+            cornerRadius: 15.5,
+            duration: 5.2
         )
         .cursorSpecularGlow(cornerRadius: 12.5, color: .white)
         .onHover { hovering in

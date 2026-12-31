@@ -590,3 +590,816 @@ struct PlayingSymbolOrb: View {
     }
 }
 
+// MARK: - Native SwiftUI BorderBeam Effect (Inspired by Libraries.dev border-beam)
+
+enum BorderBeamSize {
+    case md
+    case sm
+    case line
+    case pulseInner
+    case pulseOutside
+
+    var coreWidth: CGFloat {
+        switch self {
+        case .md: return 1.85
+        case .sm: return 1.45
+        case .line: return 1.15
+        case .pulseInner: return 1.6
+        case .pulseOutside: return 1.8
+        }
+    }
+
+    var haloWidth: CGFloat {
+        switch self {
+        case .md: return 5.8
+        case .sm: return 4.0
+        case .line: return 2.8
+        case .pulseInner: return 5.5
+        case .pulseOutside: return 7.0
+        }
+    }
+
+    var beamFraction: CGFloat {
+        switch self {
+        case .md: return 0.25
+        case .sm: return 0.20
+        case .line: return 0.22
+        case .pulseInner, .pulseOutside: return 1.0
+        }
+    }
+
+    var isPulseMode: Bool {
+        self == .pulseInner || self == .pulseOutside
+    }
+}
+
+enum BorderBeamColorVariant {
+    case colorful
+    case mono
+    case ocean
+    case sunset
+
+    /// Returns RGB triples for (tail, mid, head) tuned for crisp dark spatial glass
+    var palette: (tail: (Double, Double, Double), mid: (Double, Double, Double), head: (Double, Double, Double)) {
+        switch self {
+        case .colorful:
+            return (
+                tail: (0.48, 0.42, 1.00),  // Soft Iris Violet
+                mid:  (0.38, 0.84, 1.00),  // Glacier Cyan
+                head: (1.00, 0.62, 0.82)   // Specular Rose-White
+            )
+        case .mono:
+            return (
+                tail: (0.62, 0.68, 0.78),
+                mid:  (0.86, 0.90, 0.96),
+                head: (1.00, 1.00, 1.00)
+            )
+        case .ocean:
+            return (
+                tail: (0.22, 0.50, 0.98),  // Deep Sapphire
+                mid:  (0.42, 0.86, 1.00),  // Ice Cyan
+                head: (0.94, 0.98, 1.00)   // Pure Glacial White
+            )
+        case .sunset:
+            return (
+                tail: (1.00, 0.36, 0.46),  // Apple Coral
+                mid:  (1.00, 0.62, 0.44),  // Warm Amber-Coral
+                head: (1.00, 0.92, 0.88)   // Rose Gold White
+            )
+        }
+    }
+
+    func interpolatedColor(at p: Double) -> Color {
+        let t = max(0.0, min(1.0, p))
+        let pal = palette
+        let rgb: (Double, Double, Double)
+        if t < 0.55 {
+            let k = t / 0.55
+            rgb = (
+                pal.tail.0 + (pal.mid.0 - pal.tail.0) * k,
+                pal.tail.1 + (pal.mid.1 - pal.tail.1) * k,
+                pal.tail.2 + (pal.mid.2 - pal.tail.2) * k
+            )
+        } else {
+            let k = (t - 0.55) / 0.45
+            rgb = (
+                pal.mid.0 + (pal.head.0 - pal.mid.0) * k,
+                pal.mid.1 + (pal.head.1 - pal.mid.1) * k,
+                pal.mid.2 + (pal.head.2 - pal.mid.2) * k
+            )
+        }
+        return Color(red: rgb.0, green: rgb.1, blue: rgb.2)
+    }
+}
+
+/// Wrapper component mirroring the Libraries.dev `<BorderBeam>` API in 100% native SwiftUI.
+struct BorderBeam<Content: View>: View {
+    var size: BorderBeamSize = .md
+    var colorVariant: BorderBeamColorVariant = .colorful
+    var strength: Double = 0.7
+    var active: Bool = true
+    var cornerRadius: CGFloat = 16
+    var isCapsule: Bool = false
+    var duration: Double = 4.6
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content()
+            .borderBeam(
+                size: size,
+                colorVariant: colorVariant,
+                strength: strength,
+                active: active,
+                cornerRadius: cornerRadius,
+                isCapsule: isCapsule,
+                duration: duration
+            )
+    }
+}
+
+/// Single-pass GPU Canvas perimeter beam with constant linear velocity around rounded corners.
+struct BorderBeamModifier: ViewModifier {
+    var size: BorderBeamSize = .md
+    var colorVariant: BorderBeamColorVariant = .colorful
+    var strength: Double = 0.7
+    var active: Bool = true
+    var cornerRadius: CGFloat = 16
+    var isCapsule: Bool = false
+    var duration: Double = 4.6
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let clampedStrength = max(0.0, min(1.0, strength))
+        let isRunning = active && clampedStrength > 0.01 && !reduceMotion
+
+        content
+            .overlay {
+                if active && clampedStrength > 0.01 {
+                    TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isRunning)) { timeline in
+                        let t = isRunning ? timeline.date.timeIntervalSinceReferenceDate : 0.0
+                        Canvas { context, canvasSize in
+                            guard canvasSize.width > 4, canvasSize.height > 4 else { return }
+                            let inset: CGFloat = (size == .pulseOutside) ? 0.5 : 0.75
+                            let rect = CGRect(origin: .zero, size: canvasSize).insetBy(dx: inset, dy: inset)
+                            let basePath: Path = isCapsule
+                                ? Capsule(style: .continuous).path(in: rect)
+                                : RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).path(in: rect)
+
+                            if size.isPulseMode || reduceMotion {
+                                let wave = reduceMotion ? 0.75 : (0.35 + 0.65 * (0.5 + 0.5 * sin(t * 2.4)))
+                                let midColor = colorVariant.interpolatedColor(at: 0.55)
+                                let headColor = colorVariant.interpolatedColor(at: 0.92)
+                                context.stroke(
+                                    basePath,
+                                    with: .color(midColor.opacity(0.24 * clampedStrength * wave)),
+                                    style: StrokeStyle(lineWidth: size.haloWidth, lineCap: .round, lineJoin: .round)
+                                )
+                                context.stroke(
+                                    basePath,
+                                    with: .color(headColor.opacity(0.62 * clampedStrength * wave)),
+                                    style: StrokeStyle(lineWidth: size.coreWidth, lineCap: .round, lineJoin: .round)
+                                )
+                            } else {
+                                let safeDuration = max(1.2, duration)
+                                let head = CGFloat((t / safeDuration).truncatingRemainder(dividingBy: 1.0))
+                                let totalSpan = size.beamFraction
+                                let steps = 14
+                                let segSpan = totalSpan / CGFloat(steps)
+
+                                for idx in 0..<steps {
+                                    let p = Double(idx + 1) / Double(steps) // 0 -> tail, 1 -> blazing head
+                                    let segStart = head - totalSpan + CGFloat(idx) * segSpan
+                                    let segEnd = segStart + segSpan * 1.18 // slight overlap for seamless continuity
+                                    let fade = pow(p, 1.45) * clampedStrength
+                                    let segColor = colorVariant.interpolatedColor(at: p)
+
+                                    // Soft outer luminous halo
+                                    strokeWrappedSegment(
+                                        context: &context,
+                                        basePath: basePath,
+                                        start: segStart,
+                                        end: segEnd,
+                                        color: segColor.opacity(0.24 * fade),
+                                        lineWidth: size.haloWidth * (0.55 + 0.45 * CGFloat(p))
+                                    )
+
+                                    // Crisp inner beam filament
+                                    strokeWrappedSegment(
+                                        context: &context,
+                                        basePath: basePath,
+                                        start: segStart,
+                                        end: segEnd,
+                                        color: segColor.opacity(0.92 * fade),
+                                        lineWidth: size.coreWidth * (0.65 + 0.35 * CGFloat(p))
+                                    )
+                                }
+
+                                // Specular pinpoint glint at the leading beam tip
+                                let tipStart = head - 0.008
+                                strokeWrappedSegment(
+                                    context: &context,
+                                    basePath: basePath,
+                                    start: tipStart,
+                                    end: head,
+                                    color: Color.white.opacity(0.95 * clampedStrength),
+                                    lineWidth: size.coreWidth * 1.15
+                                )
+                            }
+                        }
+                    }
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.25), value: active)
+    }
+
+    private func strokeWrappedSegment(
+        context: inout GraphicsContext,
+        basePath: Path,
+        start: CGFloat,
+        end: CGFloat,
+        color: Color,
+        lineWidth: CGFloat
+    ) {
+        let normStart = start - floor(start)
+        let normEnd = end - floor(end)
+        let style = StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
+
+        if end - start >= 0.999 {
+            context.stroke(basePath, with: .color(color), style: style)
+        } else if normStart < normEnd {
+            let s = max(0, min(1, normStart))
+            let e = max(0, min(1, normEnd))
+            if e - s > 0.0005 {
+                context.stroke(basePath.trimmedPath(from: s, to: e), with: .color(color), style: style)
+            }
+        } else {
+            if normStart < 0.999 {
+                let s = max(0, min(1, normStart))
+                context.stroke(basePath.trimmedPath(from: s, to: 1.0), with: .color(color), style: style)
+            }
+            if normEnd > 0.001 {
+                let e = max(0, min(1, normEnd))
+                context.stroke(basePath.trimmedPath(from: 0.0, to: e), with: .color(color), style: style)
+            }
+        }
+    }
+}
+
+extension View {
+    func borderBeam(
+        size: BorderBeamSize = .md,
+        colorVariant: BorderBeamColorVariant = .colorful,
+        strength: Double = 0.7,
+        active: Bool = true,
+        cornerRadius: CGFloat = 16,
+        isCapsule: Bool = false,
+        duration: Double = 4.6
+    ) -> some View {
+        modifier(
+            BorderBeamModifier(
+                size: size,
+                colorVariant: colorVariant,
+                strength: strength,
+                active: active,
+                cornerRadius: cornerRadius,
+                isCapsule: isCapsule,
+                duration: duration
+            )
+        )
+    }
+}
+
+// MARK: - Native SwiftUI MetalFx Liquid-Metal System (Inspired by Libraries.dev metal-fx)
+
+enum MetalFxPreset {
+    case chromatic
+    case silver
+    case gold
+
+    var surfaceStops: [Gradient.Stop] {
+        switch self {
+        case .chromatic:
+            return [
+                .init(color: Color(red: 0.92, green: 0.96, blue: 1.00), location: 0.00),
+                .init(color: Color(red: 0.68, green: 0.88, blue: 1.00), location: 0.24),
+                .init(color: Color(red: 0.78, green: 0.74, blue: 0.96), location: 0.54),
+                .init(color: Color(red: 0.96, green: 0.82, blue: 0.92), location: 0.78),
+                .init(color: Color(red: 0.84, green: 0.92, blue: 1.00), location: 1.00)
+            ]
+        case .silver:
+            return [
+                .init(color: Color(red: 0.97, green: 0.98, blue: 1.00), location: 0.00),
+                .init(color: Color(red: 0.78, green: 0.82, blue: 0.88), location: 0.42),
+                .init(color: Color(red: 0.92, green: 0.94, blue: 0.98), location: 0.72),
+                .init(color: Color(red: 0.70, green: 0.75, blue: 0.82), location: 1.00)
+            ]
+        case .gold:
+            return [
+                .init(color: Color(red: 1.00, green: 0.94, blue: 0.84), location: 0.00),
+                .init(color: Color(red: 0.96, green: 0.76, blue: 0.58), location: 0.42),
+                .init(color: Color(red: 1.00, green: 0.88, blue: 0.76), location: 0.74),
+                .init(color: Color(red: 0.86, green: 0.62, blue: 0.48), location: 1.00)
+            ]
+        }
+    }
+
+    var darkSurfaceStops: [Gradient.Stop] {
+        switch self {
+        case .chromatic:
+            return [
+                .init(color: Color(red: 0.16, green: 0.22, blue: 0.34).opacity(0.92), location: 0.00),
+                .init(color: Color(red: 0.08, green: 0.11, blue: 0.19).opacity(0.95), location: 0.48),
+                .init(color: Color(red: 0.18, green: 0.14, blue: 0.28).opacity(0.92), location: 1.00)
+            ]
+        case .silver:
+            return [
+                .init(color: Color(red: 0.20, green: 0.22, blue: 0.27).opacity(0.92), location: 0.00),
+                .init(color: Color(red: 0.09, green: 0.10, blue: 0.13).opacity(0.96), location: 0.52),
+                .init(color: Color(red: 0.17, green: 0.19, blue: 0.24).opacity(0.92), location: 1.00)
+            ]
+        case .gold:
+            return [
+                .init(color: Color(red: 0.28, green: 0.20, blue: 0.14).opacity(0.92), location: 0.00),
+                .init(color: Color(red: 0.13, green: 0.09, blue: 0.08).opacity(0.96), location: 0.50),
+                .init(color: Color(red: 0.26, green: 0.17, blue: 0.14).opacity(0.92), location: 1.00)
+            ]
+        }
+    }
+
+    var haloColor: Color {
+        switch self {
+        case .chromatic: return Color(red: 0.58, green: 0.86, blue: 1.00)
+        case .silver:    return Color(red: 0.84, green: 0.90, blue: 0.98)
+        case .gold:      return Color(red: 1.00, green: 0.74, blue: 0.52)
+        }
+    }
+
+    var rimSecondaryColor: Color {
+        switch self {
+        case .chromatic: return Color(red: 0.78, green: 0.56, blue: 1.00)
+        case .silver:    return Color(red: 0.58, green: 0.64, blue: 0.74)
+        case .gold:      return Color(red: 0.98, green: 0.54, blue: 0.48)
+        }
+    }
+}
+
+enum MetalFxVariant {
+    case button
+    case circle
+}
+
+/// Native SwiftUI liquid-metal container mirroring Libraries.dev `<MetalFx>`
+/// with chromatic/silver/gold machined finishes, cursor-reactive 3D bend, and a wandering specular halo.
+struct MetalFx<Content: View>: View {
+    var preset: MetalFxPreset = .chromatic
+    var variant: MetalFxVariant = .button
+    var strength: Double = 0.85
+    var innerShadow: Bool = true
+    var darkCore: Bool = false
+    var disableGlow: Bool = false
+    var paused: Bool = false
+    @ViewBuilder let content: () -> Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hoverNormX: Double = 0
+    @State private var hoverNormY: Double = 0
+    @State private var isHovering: Bool = false
+
+    var body: some View {
+        let clamped = max(0.0, min(1.0, strength))
+        let animateHalo = !paused && !reduceMotion && clamped > 0.01
+
+        content()
+            .background {
+                metalBackdrop(strength: clamped, animateHalo: animateHalo)
+            }
+            .overlay {
+                metalRimOverlay(strength: clamped, animateHalo: animateHalo)
+            }
+            .clipShape(variant == .circle ? AnyShape(Circle()) : AnyShape(Capsule(style: .continuous)))
+            .shadow(
+                color: disableGlow ? .clear : preset.haloColor.opacity((isHovering ? 0.34 : 0.20) * clamped),
+                radius: isHovering ? 10 : 6,
+                x: 0,
+                y: 2
+            )
+            .rotation3DEffect(.degrees(reduceMotion ? 0 : -hoverNormY * (variant == .circle ? 7.5 : 4.5)), axis: (x: 1, y: 0, z: 0))
+            .rotation3DEffect(.degrees(reduceMotion ? 0 : hoverNormX * (variant == .circle ? 7.5 : 4.5)), axis: (x: 0, y: 1, z: 0))
+            .animation(NotchSpring.tactile, value: hoverNormX)
+            .animation(NotchSpring.tactile, value: hoverNormY)
+            .animation(NotchSpring.snappy, value: isHovering)
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .onContinuousHover { phase in
+                            guard !reduceMotion else { return }
+                            switch phase {
+                            case .active(let pt):
+                                let w = max(1, geo.size.width)
+                                let h = max(1, geo.size.height)
+                                hoverNormX = max(-1, min(1, (pt.x / w) * 2.0 - 1.0))
+                                hoverNormY = max(-1, min(1, (pt.y / h) * 2.0 - 1.0))
+                                isHovering = true
+                            case .ended:
+                                hoverNormX = 0
+                                hoverNormY = 0
+                                isHovering = false
+                            }
+                        }
+                }
+            )
+    }
+
+    @ViewBuilder
+    private func metalBackdrop(strength: Double, animateHalo: Bool) -> some View {
+        let stops = darkCore ? preset.darkSurfaceStops : preset.surfaceStops
+        ZStack {
+            LinearGradient(
+                gradient: Gradient(stops: stops),
+                startPoint: UnitPoint(x: 0.15 + hoverNormX * 0.22, y: 0.05 + hoverNormY * 0.22),
+                endPoint: UnitPoint(x: 0.85 - hoverNormX * 0.22, y: 0.95 - hoverNormY * 0.22)
+            )
+
+            // Wandering liquid-metal specular mercury sheen
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !animateHalo)) { timeline in
+                let t = animateHalo ? timeline.date.timeIntervalSinceReferenceDate : 0.0
+                let wanderX = isHovering ? (0.5 + hoverNormX * 0.32) : (0.5 + 0.36 * sin(t * 0.95))
+                let wanderY = isHovering ? (0.5 + hoverNormY * 0.32) : (0.35 + 0.22 * cos(t * 0.72))
+
+                RadialGradient(
+                    stops: [
+                        .init(color: Color.white.opacity((darkCore ? 0.28 : 0.62) * strength), location: 0.0),
+                        .init(color: preset.haloColor.opacity((darkCore ? 0.18 : 0.26) * strength), location: 0.38),
+                        .init(color: .clear, location: 1.0)
+                    ],
+                    center: UnitPoint(x: wanderX, y: wanderY),
+                    startRadius: 1,
+                    endRadius: variant == .circle ? 26 : 58
+                )
+            }
+            .allowsHitTesting(false)
+        }
+    }
+
+    @ViewBuilder
+    private func metalRimOverlay(strength: Double, animateHalo: Bool) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !animateHalo)) { timeline in
+            let t = animateHalo ? timeline.date.timeIntervalSinceReferenceDate : 0.0
+            let angleDeg = isHovering
+                ? (atan2(hoverNormY, hoverNormX) * 180.0 / .pi)
+                : (t * 42.0).truncatingRemainder(dividingBy: 360.0)
+
+            let rimGrad = AngularGradient(
+                gradient: Gradient(stops: [
+                    .init(color: Color.white.opacity(0.90 * strength), location: 0.00),
+                    .init(color: preset.haloColor.opacity(0.65 * strength), location: 0.22),
+                    .init(color: Color.white.opacity(0.18 * strength), location: 0.48),
+                    .init(color: preset.rimSecondaryColor.opacity(0.55 * strength), location: 0.74),
+                    .init(color: Color.white.opacity(0.90 * strength), location: 1.00)
+                ]),
+                center: .center,
+                angle: .degrees(angleDeg)
+            )
+
+            ZStack {
+                if variant == .circle {
+                    Circle()
+                        .strokeBorder(rimGrad, lineWidth: 1.25)
+                    if innerShadow {
+                        Circle()
+                            .inset(by: 1.2)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.55 * strength), Color.clear, Color.black.opacity(0.22)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 0.85
+                            )
+                    }
+                } else {
+                    Capsule(style: .continuous)
+                        .strokeBorder(rimGrad, lineWidth: 1.15)
+                    if innerShadow {
+                        Capsule(style: .continuous)
+                            .inset(by: 1.1)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.50 * strength), Color.clear, Color.black.opacity(0.20)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 0.75
+                            )
+                    }
+                }
+            }
+            .allowsHitTesting(false)
+        }
+    }
+}
+
+/// Brushed metallic foil display text mirroring Libraries.dev `<MetalText>`.
+struct MetalText: View {
+    let text: String
+    var preset: MetalFxPreset = .chromatic
+    var size: CGFloat = 11
+    var weight: Font.Weight = .bold
+    var design: Font.Design = .rounded
+    var tracking: CGFloat = 1.2
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: size, weight: weight, design: design))
+            .tracking(tracking)
+            .foregroundStyle(
+                LinearGradient(
+                    gradient: Gradient(stops: preset.surfaceStops),
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .shadow(color: preset.haloColor.opacity(0.32), radius: 4, x: 0, y: 0)
+    }
+}
+
+/// Machined liquid-metal micro badge mirroring Libraries.dev `<MetalBadge>`.
+struct MetalBadge: View {
+    let text: String
+    var preset: MetalFxPreset = .silver
+    var dotColor: Color? = nil
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let dot = dotColor {
+                Circle()
+                    .fill(dot)
+                    .frame(width: 4.5, height: 4.5)
+                    .shadow(color: dot.opacity(0.85), radius: 3)
+            }
+            Text(text)
+                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                .tracking(0.8)
+                .foregroundStyle(
+                    LinearGradient(
+                        gradient: Gradient(stops: preset.surfaceStops),
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+        }
+        .padding(.horizontal, 6.5)
+        .padding(.vertical, 2)
+        .background(
+            Capsule(style: .continuous)
+                .fill(
+                    LinearGradient(
+                        gradient: Gradient(stops: preset.darkSurfaceStops),
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+        )
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.45),
+                            preset.haloColor.opacity(0.26),
+                            preset.rimSecondaryColor.opacity(0.22)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.75
+                )
+        )
+        .clipShape(Capsule(style: .continuous))
+    }
+}
+
+// MARK: - Elastic Pull-to-Refresh Stretchy Card (Inspired by bencho.dev/blocks/pull)
+
+/// Precision orbiting dot-ring loader with pull-progress wind-up and smooth constant spin.
+struct OrbitalDotsWheel: View {
+    var dots: Int = 6
+    var spinSpeed: Double = 50 // 0...100
+    var pullProgress: Double = 1.0 // 0...1
+    var isSpinning: Bool = false
+    var accentColor: Color = Color(red: 0.56, green: 0.88, blue: 1.0)
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let dotCount = max(3, min(10, dots))
+        let rps = 0.45 + (max(0, min(100, spinSpeed)) / 100.0) * 1.15 // revolutions per second
+        let activeSpin = isSpinning && !reduceMotion
+
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !activeSpin)) { timeline in
+            let t = activeSpin ? timeline.date.timeIntervalSinceReferenceDate : 0.0
+            Canvas { context, size in
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let orbitR = min(size.width, size.height) * 0.36
+                let baseAngle = isSpinning
+                    ? (t * rps * 2.0 * .pi)
+                    : (pullProgress * 2.2) // mechanical wind-up rotation while pulling
+
+                for i in 0..<dotCount {
+                    let frac = Double(i) / Double(dotCount)
+                    let angle = baseAngle + frac * 2.0 * .pi - (.pi / 2.0)
+
+                    let visible: Double
+                    if isSpinning {
+                        // Trailing comet opacity across the orbital dots
+                        let tail = Double(i + 1) / Double(dotCount)
+                        visible = 0.25 + 0.75 * pow(tail, 1.35)
+                    } else {
+                        let threshold = Double(i) / Double(dotCount)
+                        let local = max(0.0, min(1.0, (pullProgress - threshold * 0.78) / 0.28))
+                        visible = local * (pullProgress >= 1.0 ? 1.0 : 0.82)
+                    }
+
+                    guard visible > 0.02 else { continue }
+                    let r = orbitR * (isSpinning ? 1.0 : (0.68 + 0.32 * min(1.0, pullProgress)))
+                    let x = center.x + CGFloat(cos(angle)) * r
+                    let y = center.y + CGFloat(sin(angle)) * r
+                    let dotDia: CGFloat = (pullProgress >= 1.0 || isSpinning) ? 3.6 : 3.0
+
+                    // Soft glow halo when ready or spinning
+                    if pullProgress >= 1.0 || isSpinning {
+                        let haloRect = CGRect(x: x - dotDia, y: y - dotDia, width: dotDia * 2, height: dotDia * 2)
+                        context.fill(
+                            Path(ellipseIn: haloRect),
+                            with: .color(accentColor.opacity(0.28 * visible))
+                        )
+                    }
+
+                    let dotRect = CGRect(x: x - dotDia / 2, y: y - dotDia / 2, width: dotDia, height: dotDia)
+                    let dotColor: Color = (pullProgress >= 1.0 || isSpinning)
+                        ? (i == dotCount - 1 ? .white : accentColor)
+                        : .white
+                    context.fill(Path(ellipseIn: dotRect), with: .color(dotColor.opacity(visible)))
+                }
+            }
+        }
+        .frame(width: 22, height: 22)
+        .allowsHitTesting(false)
+    }
+}
+
+/// Elastic pull-down wrapper that stretches the child content downward with rubber-band physics,
+/// reveals a spinning orbital-dot ring past the threshold with a Force Touch haptic tick, and triggers refresh on release.
+struct PullToRefreshContainer<Content: View>: View {
+    let isRefreshing: Bool
+    var dots: Int = 6
+    var spinSpeed: Double = 55
+    var accentColor: Color = Color(red: 0.56, green: 0.88, blue: 1.0)
+    let onRefresh: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dampedPull: CGFloat = 0
+    @State private var isPulling: Bool = false
+    @State private var didTriggerThresholdHaptic: Bool = false
+    @State private var holdSpinning: Bool = false
+
+    private let triggerThreshold: CGFloat = 40
+    private let refreshHoldHeight: CGFloat = 34
+
+    private var activeSpinning: Bool {
+        isRefreshing || holdSpinning
+    }
+
+    private var pullProgress: Double {
+        min(1.0, Double(dampedPull / triggerThreshold))
+    }
+
+    private var effectiveOffsetY: CGFloat {
+        if isPulling {
+            return dampedPull
+        }
+        return activeSpinning ? refreshHoldHeight : 0
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            // Revealed orbital ring & telemetry pill above the stretched card
+            if effectiveOffsetY > 3 || activeSpinning {
+                HStack(spacing: 7) {
+                    OrbitalDotsWheel(
+                        dots: dots,
+                        spinSpeed: spinSpeed,
+                        pullProgress: activeSpinning ? 1.0 : pullProgress,
+                        isSpinning: activeSpinning,
+                        accentColor: accentColor
+                    )
+
+                    Text(statusCaption)
+                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .tracking(0.9)
+                        .foregroundColor(
+                            (activeSpinning || pullProgress >= 1.0)
+                                ? accentColor.opacity(0.95)
+                                : Color.white.opacity(0.54)
+                        )
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 4)
+                .background(Color(red: 0.02, green: 0.035, blue: 0.07).opacity(0.72))
+                .overlay(
+                    Capsule()
+                        .strokeBorder(
+                            (activeSpinning || pullProgress >= 1.0)
+                                ? accentColor.opacity(0.45)
+                                : Color.white.opacity(0.14),
+                            lineWidth: 0.75
+                        )
+                )
+                .clipShape(Capsule())
+                .opacity(activeSpinning ? 1.0 : min(1.0, Double(effectiveOffsetY / 20.0)))
+                .scaleEffect(activeSpinning ? 1.0 : CGFloat(0.84 + 0.16 * pullProgress))
+                .padding(.top, 3)
+                .allowsHitTesting(false)
+            }
+
+            // Stretchy rubber-band content deck
+            VStack(spacing: 0) {
+                // Subtle pull-grip indicator
+                Capsule()
+                    .fill(
+                        (isPulling || activeSpinning)
+                            ? accentColor.opacity(0.75)
+                            : Color.white.opacity(0.16)
+                    )
+                    .frame(width: isPulling ? 42 : 28, height: 2.5)
+                    .padding(.bottom, 5)
+                    .animation(NotchSpring.snappy, value: isPulling)
+
+                content()
+            }
+            .offset(y: effectiveOffsetY)
+            .scaleEffect(
+                x: reduceMotion ? 1.0 : (1.0 - CGFloat(pullProgress) * 0.012),
+                y: reduceMotion ? 1.0 : (1.0 + CGFloat(pullProgress) * 0.016),
+                anchor: .top
+            )
+            .animation(isPulling ? nil : NotchSpring.notchMorph, value: effectiveOffsetY)
+            .animation(isPulling ? nil : NotchSpring.notchMorph, value: activeSpinning)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 12)
+                    .onChanged { value in
+                        let dy = value.translation.height
+                        let dx = abs(value.translation.width)
+                        // Strictly engage on intentional downward pulls so clicks & horizontal drags stay crisp
+                        guard dy > 10 && dy > dx * 1.25 else { return }
+
+                        isPulling = true
+                        let raw = max(0, dy - 10)
+                        // Silky logarithmic rubber-band resistance
+                        let damped = 64.0 * (1.0 - exp(-raw / 74.0))
+                        dampedPull = damped
+
+                        if damped >= triggerThreshold && !didTriggerThresholdHaptic {
+                            didTriggerThresholdHaptic = true
+                            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+                        } else if damped < triggerThreshold * 0.82 && didTriggerThresholdHaptic {
+                            didTriggerThresholdHaptic = false
+                        }
+                    }
+                    .onEnded { _ in
+                        guard isPulling else { return }
+                        let shouldFire = dampedPull >= triggerThreshold
+                        withAnimation(NotchSpring.notchMorph) {
+                            isPulling = false
+                            dampedPull = 0
+                        }
+                        didTriggerThresholdHaptic = false
+
+                        if shouldFire {
+                            holdSpinning = true
+                            onRefresh()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.72) {
+                                withAnimation(NotchSpring.notchMorph) {
+                                    holdSpinning = false
+                                }
+                            }
+                        }
+                    }
+            )
+        }
+    }
+
+    private var statusCaption: String {
+        if activeSpinning { return "SYNCING LIVE DATA" }
+        if pullProgress >= 1.0 { return "RELEASE TO REFRESH" }
+        return "PULL TO REFRESH"
+    }
+}
+
+
+
+

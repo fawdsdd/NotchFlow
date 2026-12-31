@@ -130,8 +130,16 @@ struct SystemHubView: View {
                     )
                     .transition(.liquidMorph)
                 } else {
-                    LiveSystemStatsView(stats: stats, hud: hud)
-                        .transition(.liquidMorph)
+                    PullToRefreshContainer(
+                        isRefreshing: false,
+                        dots: 6,
+                        spinSpeed: 55,
+                        accentColor: Color(red: 0.62, green: 0.88, blue: 1.0),
+                        onRefresh: { stats.sampleAll() }
+                    ) {
+                        LiveSystemStatsView(stats: stats, hud: hud)
+                    }
+                    .transition(.liquidMorph)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
