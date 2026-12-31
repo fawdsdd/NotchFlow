@@ -233,8 +233,11 @@ struct FileShelfView: View {
                                     }
                                 }
                             )
+                            .transition(.autoAnimateItem)
+                            .scrollDrivenDepth()
                         }
                     }
+                    .autoAnimateList(value: shelf.items.map(\.id))
                     .padding(10)
                 }
             }
@@ -329,8 +332,11 @@ struct FileShelfView: View {
                                     .padding(.vertical, 6)
                                     .background(Color.white.opacity(0.07))
                                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                    .transition(.autoAnimateItem)
+                                    .scrollDrivenDepth()
                                 }
                             }
+                            .autoAnimateList(value: converter.queuedURLs)
                             .padding(8)
                         }
                     }
@@ -487,7 +493,8 @@ struct FileShelfView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                     .shadow(color: converter.queuedURLs.isEmpty ? .clear : Color.pink.opacity(0.35), radius: 8, y: 3)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileSpringButtonStyle(scale: 0.97))
+                .magneticHover(strength: 2.0)
                 .disabled(converter.queuedURLs.isEmpty || converter.isConverting)
             }
             .frame(width: 266)

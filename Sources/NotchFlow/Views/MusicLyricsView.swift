@@ -38,6 +38,7 @@ struct MusicLyricsView: View {
                     // Left column: Apple Music Player
                     playerColumn
                         .frame(width: 248)
+                        .choreographedStage(0)
 
                     // Fading prismatic optical filament divider
                     Rectangle()
@@ -59,6 +60,7 @@ struct MusicLyricsView: View {
                     // Right column: Real-time synced karaoke lyrics
                     lyricsColumn
                         .frame(maxWidth: .infinity)
+                        .choreographedStage(1)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
@@ -206,6 +208,7 @@ struct MusicLyricsView: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
+                .magneticHover(strength: 2.2)
                 .help("Switch back and resume \(music.track.title)")
             }
         }

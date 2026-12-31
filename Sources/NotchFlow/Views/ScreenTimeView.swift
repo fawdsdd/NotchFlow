@@ -220,14 +220,19 @@ struct ScreenTimeView: View {
                                         ratio: app.seconds / maxAppSecs
                                     )
                                     .staggeredEntrance(index: idx)
+                                    .transition(.autoAnimateItem)
+                                    .scrollDrivenDepth()
                                 }
                             } else {
                                 ForEach(Array(categories.enumerated()), id: \.element.id) { idx, cat in
                                     CategoryUsageRow(breakdown: cat)
                                         .staggeredEntrance(index: idx)
+                                        .transition(.autoAnimateItem)
+                                        .scrollDrivenDepth()
                                 }
                             }
                         }
+                        .autoAnimateList(value: grouping)
                         .padding(.vertical, 2)
                     }
                 }
@@ -243,6 +248,9 @@ struct ScreenTimeView: View {
 private struct CategoryDonutChartView: View {
     let categories: [CategoryBreakdown]
     let totalSeconds: TimeInterval
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var sweepProgress: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 9) {
@@ -265,15 +273,19 @@ private struct CategoryDonutChartView: View {
                     .stroke(Color.white.opacity(0.08), lineWidth: 13)
 
                 ForEach(Array(slices.enumerated()), id: \.offset) { _, slice in
+                    let factor = reduceMotion ? 1.0 : sweepProgress
+                    let targetEnd = max(slice.start, slice.end - 0.012)
+                    let animatedStart = slice.start * factor
+                    let animatedEnd = targetEnd * factor
                     Circle()
-                        .trim(from: slice.start, to: max(slice.start, slice.end - 0.012))
+                        .trim(from: animatedStart, to: max(animatedStart, animatedEnd))
                         .stroke(
                             slice.color,
                             style: StrokeStyle(lineWidth: 13, lineCap: .round)
                         )
                         .rotationEffect(.degrees(-90))
                         .shadow(color: slice.color.opacity(0.45), radius: 5)
-                        .animation(.spring(response: 0.5, dampingFraction: 0.8), value: slice.end)
+                        .animation(.spring(response: 0.55, dampingFraction: 0.82), value: slice.end)
                 }
 
                 VStack(spacing: 2) {
@@ -289,6 +301,16 @@ private struct CategoryDonutChartView: View {
                 }
             }
             .frame(width: 130, height: 130)
+            .onAppear {
+                if reduceMotion {
+                    sweepProgress = 1.0
+                } else {
+                    sweepProgress = 0.0
+                    withAnimation(.easeOut(duration: 0.68)) {
+                        sweepProgress = 1.0
+                    }
+                }
+            }
 
             // Compact top-3 category legend
             HStack(spacing: 10) {
@@ -325,6 +347,9 @@ private struct WeeklyBarChartView: View {
     let points: [DayChartPoint]
     let totalSeconds: TimeInterval
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var barsRevealed: Bool = false
+
     var body: some View {
         let maxSecs = max(60, points.map(\.totalSeconds).max() ?? 60)
 
@@ -346,8 +371,9 @@ private struct WeeklyBarChartView: View {
             }
 
             HStack(alignment: .bottom, spacing: 8) {
-                ForEach(points) { pt in
+                ForEach(Array(points.enumerated()), id: \.element.id) { idx, pt in
                     let heightRatio = max(0.06, min(1.0, pt.totalSeconds / maxSecs))
+                    let activeHeight = (reduceMotion || barsRevealed) ? max(8, CGFloat(heightRatio) * 92) : 6
                     VStack(spacing: 4) {
                         Spacer(minLength: 0)
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -356,8 +382,12 @@ private struct WeeklyBarChartView: View {
                                     ? LinearGradient(colors: [.cyan, Color.emeraldAccent], startPoint: .top, endPoint: .bottom)
                                     : LinearGradient(colors: [Color.white.opacity(0.32), Color.white.opacity(0.14)], startPoint: .top, endPoint: .bottom)
                             )
-                            .frame(height: max(8, CGFloat(heightRatio) * 92))
+                            .frame(height: activeHeight)
                             .shadow(color: pt.isToday ? Color.emeraldAccent.opacity(0.45) : .clear, radius: 6)
+                            .animation(
+                                .spring(response: 0.48, dampingFraction: 0.78).delay(reduceMotion ? 0 : Double(idx) * 0.04),
+                                value: barsRevealed
+                            )
                             .animation(.spring(response: 0.45, dampingFraction: 0.78), value: heightRatio)
 
                         Text(pt.shortWeekday)
@@ -369,6 +399,16 @@ private struct WeeklyBarChartView: View {
                 }
             }
             .frame(height: 112)
+            .onAppear {
+                if reduceMotion {
+                    barsRevealed = true
+                } else {
+                    barsRevealed = false
+                    withAnimation {
+                        barsRevealed = true
+                    }
+                }
+            }
         }
     }
 }

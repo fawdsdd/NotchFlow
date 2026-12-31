@@ -295,8 +295,11 @@ struct MarketsHubView: View {
                                     onRemove: { marketService.removeItem(item.id) }
                                 )
                                 .staggeredEntrance(index: idx)
+                                .transition(.autoAnimateItem)
+                                .scrollDrivenDepth()
                             }
                         }
+                        .autoAnimateList(value: marketService.items.map(\.id))
                         .padding(.horizontal, 16)
                         .padding(.bottom, 12)
                     }
@@ -439,87 +442,94 @@ private struct MarketTickerCard: View {
     }
 }
 
-// MARK: - GPU Canvas Sparkline
+// MARK: - Anime.js-Inspired Animated Vector Sparkline
 
 private struct MarketSparkline: View {
     let values: [Double]
     let color: Color
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drawProgress: CGFloat = 0
+
     var body: some View {
-        Canvas { context, size in
-            guard values.count >= 2 else {
-                // Subtle flat baseline while loading
-                var flat = Path()
-                flat.move(to: CGPoint(x: 0, y: size.height * 0.5))
-                flat.addLine(to: CGPoint(x: size.width, y: size.height * 0.5))
-                context.stroke(flat, with: .color(Color.white.opacity(0.14)), lineWidth: 1)
-                return
-            }
-
-            let minV = values.min() ?? 0
-            let maxV = values.max() ?? 1
-            let span = max(maxV - minV, max(abs(minV) * 0.001, 0.000001))
-            let stepX = size.width / CGFloat(values.count - 1)
-            let padY: CGFloat = 2.5
-            let usableH = max(1, size.height - padY * 2)
-
-            let points: [CGPoint] = values.enumerated().map { idx, val in
-                let x = CGFloat(idx) * stepX
-                let norm = CGFloat((val - minV) / span)
-                let y = size.height - padY - norm * usableH
-                return CGPoint(x: x, y: y)
-            }
-
-            var line = Path()
-            line.move(to: points[0])
-            for i in 1..<points.count {
-                let prev = points[i - 1]
-                let curr = points[i]
-                let mid = CGPoint(x: (prev.x + curr.x) / 2, y: (prev.y + curr.y) / 2)
-                line.addQuadCurve(to: mid, control: prev)
-            }
-            if let last = points.last {
-                line.addLine(to: last)
-            }
-
-            // Subtle dashed telemetry reference baseline
-            var baseline = Path()
-            baseline.move(to: CGPoint(x: 0, y: size.height * 0.5))
-            baseline.addLine(to: CGPoint(x: size.width, y: size.height * 0.5))
-            context.stroke(
-                baseline,
-                with: .color(Color.white.opacity(0.08)),
-                style: StrokeStyle(lineWidth: 0.6, dash: [2, 3])
-            )
-
-            var area = line
-            if let last = points.last, let first = points.first {
-                area.addLine(to: CGPoint(x: last.x, y: size.height))
-                area.addLine(to: CGPoint(x: first.x, y: size.height))
-                area.closeSubpath()
-            }
-
-            context.fill(
-                area,
-                with: .linearGradient(
-                    Gradient(colors: [color.opacity(0.28), color.opacity(0.0)]),
-                    startPoint: CGPoint(x: 0, y: 0),
-                    endPoint: CGPoint(x: 0, y: size.height)
+        ZStack {
+            // Subtle dashed telemetry reference baseline & soft area fill
+            Canvas { context, size in
+                var baseline = Path()
+                baseline.move(to: CGPoint(x: 0, y: size.height * 0.5))
+                baseline.addLine(to: CGPoint(x: size.width, y: size.height * 0.5))
+                context.stroke(
+                    baseline,
+                    with: .color(Color.white.opacity(0.08)),
+                    style: StrokeStyle(lineWidth: 0.6, dash: [2, 3])
                 )
-            )
-            context.stroke(
-                line,
-                with: .color(color.opacity(0.95)),
-                style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)
-            )
 
-            // Glowing live quote beacon at the rightmost price coordinate
-            if let tip = points.last {
-                let haloRect = CGRect(x: tip.x - 4.0, y: tip.y - 4.0, width: 8.0, height: 8.0)
-                context.fill(Path(ellipseIn: haloRect), with: .color(color.opacity(0.32)))
-                let coreRect = CGRect(x: tip.x - 1.8, y: tip.y - 1.8, width: 3.6, height: 3.6)
-                context.fill(Path(ellipseIn: coreRect), with: .color(.white))
+                guard values.count >= 2 else { return }
+                var area = SparklineCurveShape(values: values).path(in: CGRect(origin: .zero, size: size))
+                area.addLine(to: CGPoint(x: size.width, y: size.height))
+                area.addLine(to: CGPoint(x: 0, y: size.height))
+                area.closeSubpath()
+
+                context.fill(
+                    area,
+                    with: .linearGradient(
+                        Gradient(colors: [color.opacity(0.24), color.opacity(0.0)]),
+                        startPoint: CGPoint(x: 0, y: 0),
+                        endPoint: CGPoint(x: 0, y: size.height)
+                    )
+                )
             }
+            .opacity(Double(drawProgress))
+
+            // Anime.js-style left-to-right vector path stroke draw
+            SparklineCurveShape(values: values)
+                .trim(from: 0, to: reduceMotion ? 1.0 : drawProgress)
+                .stroke(
+                    color.opacity(values.count >= 2 ? 0.95 : 0.16),
+                    style: StrokeStyle(lineWidth: values.count >= 2 ? 1.6 : 1.0, lineCap: .round, lineJoin: .round)
+                )
+
+            // Glowing live quote beacon revealed at the rightmost tip
+            if values.count >= 2 {
+                GeometryReader { geo in
+                    let minV = values.min() ?? 0
+                    let maxV = values.max() ?? 1
+                    let span = max(maxV - minV, max(abs(minV) * 0.001, 0.000001))
+                    let padY: CGFloat = 2.5
+                    let usableH = max(1, geo.size.height - padY * 2)
+                    let lastNorm = CGFloat(((values.last ?? minV) - minV) / span)
+                    let tipY = geo.size.height - padY - lastNorm * usableH
+
+                    ZStack {
+                        Circle()
+                            .fill(color.opacity(0.32))
+                            .frame(width: 8, height: 8)
+                        Circle()
+                            .fill(Color.white)
+                            .frame(width: 3.6, height: 3.6)
+                    }
+                    .position(x: geo.size.width, y: tipY)
+                    .scaleEffect(drawProgress > 0.92 || reduceMotion ? 1.0 : 0.01)
+                    .opacity(drawProgress > 0.85 || reduceMotion ? 1.0 : 0.0)
+                }
+            }
+        }
+        .onAppear {
+            triggerDraw()
+        }
+        .onChange(of: values) { _, _ in
+            triggerDraw()
+        }
+    }
+
+    private func triggerDraw() {
+        if reduceMotion {
+            drawProgress = 1.0
+            return
+        }
+        drawProgress = 0.0
+        withAnimation(.easeOut(duration: 0.62)) {
+            drawProgress = 1.0
         }
     }
 }

@@ -4,7 +4,6 @@ import SwiftUI
 enum FocusSubMode: String, CaseIterable, Identifiable {
     case timers = "Timers & Pomodoro"
     case events = "Days Left"
-    case led = "LED Banner"
 
     var id: String { rawValue }
 
@@ -12,14 +11,12 @@ enum FocusSubMode: String, CaseIterable, Identifiable {
         switch self {
         case .timers: return "timer"
         case .events: return "calendar.badge.clock"
-        case .led: return "sparkles.rectangle.stack.fill"
         }
     }
 }
 
 struct FocusHubView: View {
     @ObservedObject var timerService: TimerCountdownService
-    @ObservedObject var ledService: LEDBannerService
     @Binding var subMode: FocusSubMode
 
     @Namespace private var modeNS
@@ -63,11 +60,6 @@ struct FocusHubView: View {
                                         .background(Color.white.opacity(0.16))
                                         .foregroundColor(.white)
                                         .clipShape(Capsule())
-                                } else if mode == .led && ledService.isEnabled {
-                                    Circle()
-                                        .fill(ledService.theme.color)
-                                        .frame(width: 5.5, height: 5.5)
-                                        .shadow(color: ledService.theme.color.opacity(0.75), radius: 3)
                                 }
                             }
                             .padding(.horizontal, 10)
@@ -125,9 +117,6 @@ struct FocusHubView: View {
                         .transition(.liquidMorph)
                 case .events:
                     eventsBody
-                        .transition(.liquidMorph)
-                case .led:
-                    ledBannerBody
                         .transition(.liquidMorph)
                 }
             }
@@ -330,8 +319,11 @@ struct FocusHubView: View {
                                     onReset: { timerService.resetTimer(timer.id) },
                                     onDelete: { timerService.removeTimer(timer.id) }
                                 )
+                                .transition(.autoAnimateItem)
+                                .scrollDrivenDepth()
                             }
                         }
+                        .autoAnimateList(value: timerService.timers.map(\.id))
                     }
                     .frame(maxHeight: .infinity)
                 }
@@ -590,166 +582,17 @@ struct FocusHubView: View {
                                     onDelete: { timerService.deleteEvent(event.id) }
                                 )
                                 .staggeredEntrance(index: idx)
+                                .transition(.autoAnimateItem)
+                                .scrollDrivenDepth()
                             }
                         }
+                        .autoAnimateList(value: timerService.events.map(\.id))
                         .padding(.vertical, 1)
                     }
                     .frame(maxHeight: .infinity)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    // MARK: - 3. Scrolling LED Status Banner Body
-
-    private var ledBannerBody: some View {
-        VStack(spacing: 10) {
-            // Live Glowing LED Preview Strip
-            ZStack {
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(Color.black.opacity(0.85))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .strokeBorder(
-                                ledService.isEnabled
-                                    ? ledService.theme.color.opacity(0.45)
-                                    : Color.white.opacity(0.14),
-                                lineWidth: 1.0
-                            )
-                    )
-
-                LEDMarqueeStrip(
-                    message: ledService.message,
-                    color: ledService.theme.color,
-                    pointsPerSecond: ledService.speed.pointsPerSecond,
-                    fontSize: 15
-                )
-                .padding(.horizontal, 12)
-            }
-            .frame(height: 46)
-
-            // Message input + Live Toggle
-            HStack(spacing: 10) {
-                HStack(spacing: 7) {
-                    Image(systemName: "text.bubble.fill")
-                        .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.65))
-                    TextField("Type your LED status message…", text: $ledService.message)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(.white)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(Color.black.opacity(0.28))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.11), lineWidth: 0.8)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-
-                Button(action: {
-                    withAnimation(NotchSpring.snappy) {
-                        ledService.isEnabled.toggle()
-                    }
-                }) {
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(ledService.isEnabled ? ledService.theme.color : Color.white.opacity(0.45))
-                            .frame(width: 6.5, height: 6.5)
-                        Text(ledService.isEnabled ? "Active on Notch" : "Show on Notch")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7.5)
-                    .background(ledService.isEnabled ? Color.white.opacity(0.92) : Color.white.opacity(0.10))
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(Color.white.opacity(ledService.isEnabled ? 0 : 0.16), lineWidth: 0.8)
-                    )
-                    .foregroundColor(ledService.isEnabled ? .black : .white.opacity(0.92))
-                    .clipShape(Capsule())
-                }
-                .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
-            }
-
-            // Quick Presets
-            HStack(spacing: 6) {
-                ForEach(LEDBannerService.presets, id: \.self) { preset in
-                    let isSelected = (ledService.message == preset)
-                    Button(action: { ledService.applyPreset(preset) }) {
-                        Text(preset)
-                            .font(.system(size: 10, weight: .medium))
-                            .lineLimit(1)
-                            .padding(.horizontal, 9.5)
-                            .padding(.vertical, 5)
-                            .background(isSelected ? Color.white.opacity(0.16) : Color.white.opacity(0.06))
-                            .overlay(
-                                Capsule()
-                                    .strokeBorder(Color.white.opacity(isSelected ? 0.28 : 0.08), lineWidth: 0.7)
-                            )
-                            .foregroundColor(isSelected ? .white : .white.opacity(0.75))
-                            .clipShape(Capsule())
-                    }
-                    .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
-                }
-            }
-
-            // Color & Speed controls
-            HStack(spacing: 16) {
-                HStack(spacing: 7) {
-                    Text("Color")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundColor(.white.opacity(0.55))
-                    ForEach(LEDColorTheme.allCases) { theme in
-                        let selected = (ledService.theme == theme)
-                        Button(action: {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                ledService.theme = theme
-                            }
-                        }) {
-                            Circle()
-                                .fill(theme.color.opacity(selected ? 1.0 : 0.65))
-                                .frame(width: 13, height: 13)
-                                .padding(2.5)
-                                .overlay(
-                                    Circle()
-                                        .strokeBorder(Color.white.opacity(selected ? 0.9 : 0), lineWidth: 1.3)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-
-                Spacer()
-
-                HStack(spacing: 5) {
-                    Text("Speed")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundColor(.white.opacity(0.55))
-                    ForEach(LEDScrollSpeed.allCases) { spd in
-                        let selected = (ledService.speed == spd)
-                        Button(action: { ledService.speed = spd }) {
-                            Text(spd.rawValue)
-                                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                                .padding(.horizontal, 8.5)
-                                .padding(.vertical, 4)
-                                .background(selected ? Color.white.opacity(0.18) : Color.white.opacity(0.06))
-                                .overlay(
-                                    Capsule()
-                                        .strokeBorder(Color.white.opacity(selected ? 0.28 : 0.08), lineWidth: 0.7)
-                                )
-                                .foregroundColor(selected ? .white : .white.opacity(0.60))
-                                .clipShape(Capsule())
-                        }
-                        .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
-                    }
-                }
-            }
-            .padding(.top, 2)
-
-            Spacer(minLength: 0)
         }
     }
 }

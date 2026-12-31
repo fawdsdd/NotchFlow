@@ -316,13 +316,6 @@ final class NotchWindowController: NSObject {
             }
             .store(in: &cancellables)
 
-        state.ledService.$isEnabled
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.scheduleCompactResizeIfNeeded()
-            }
-            .store(in: &cancellables)
-
         state.timerService.$timers
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in

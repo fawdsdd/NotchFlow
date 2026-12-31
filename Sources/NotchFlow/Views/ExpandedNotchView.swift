@@ -5,6 +5,8 @@ struct ExpandedNotchView: View {
     @Namespace private var tabNS
     @Namespace private var hoverNS
     @State private var hoveredTab: NotchTab? = nil
+    @State private var tabSlideForward: Bool = true
+    @State private var previousTabIndex: Int = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -94,17 +96,8 @@ struct ExpandedNotchView: View {
                             .contentShape(Capsule())
                         }
                         .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
+                        .magneticHover(strength: 1.8)
                         .help("Always-on Live Lyrics: \(state.liveLyricsStyle.rawValue)")
-
-                        Button(action: { state.ledService.isEnabled.toggle() }) {
-                            Image(systemName: "sparkles.rectangle.stack.fill")
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .frame(width: 24, height: 22)
-                                .foregroundColor(state.ledService.isEnabled ? state.ledService.theme.color : .white.opacity(0.50))
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
-                        .help(state.ledService.isEnabled ? "Turn off LED Banner" : "Show Scrolling LED Banner")
 
                         Button(action: { state.isPinnedOpen.toggle() }) {
                             Image(systemName: state.isPinnedOpen ? "pin.fill" : "pin")
@@ -114,6 +107,7 @@ struct ExpandedNotchView: View {
                                 .contentShape(Circle())
                         }
                         .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
+                        .magneticHover(strength: 1.8)
                         .help(state.isPinnedOpen ? "Unpin Dynamic Island" : "Pin Dynamic Island open")
 
                         Button(action: { state.collapse(force: true) }) {
@@ -124,6 +118,7 @@ struct ExpandedNotchView: View {
                                 .contentShape(Circle())
                         }
                         .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
+                        .magneticHover(strength: 1.8)
                         .help("Collapse Dynamic Island")
                     }
                     .padding(.horizontal, 4)
@@ -156,6 +151,10 @@ struct ExpandedNotchView: View {
                     let isSelected = (state.activeTab == tab)
                     let isHovered = (hoveredTab == tab && !isSelected)
                     Button(action: {
+                        let targetIdx = NotchTab.allCases.firstIndex(of: tab) ?? 0
+                        let currentIdx = NotchTab.allCases.firstIndex(of: state.activeTab) ?? 0
+                        tabSlideForward = targetIdx >= currentIdx
+                        previousTabIndex = targetIdx
                         withAnimation(NotchSpring.fluid) {
                             state.activeTab = tab
                         }
@@ -164,7 +163,7 @@ struct ExpandedNotchView: View {
                             state.monitorService.refreshSystemAudio()
                             state.utilitiesService.refreshDarkModeState()
                             state.utilitiesService.refreshNightShiftState()
-                            state.statsService.sampleAll()
+                            state.statsService.sampleAll(forceDeviceScan: true)
                         } else if tab == .currency {
                             state.marketService.refreshIfStale()
                             state.currencyService.refreshRatesIfStale()
@@ -323,8 +322,9 @@ struct ExpandedNotchView: View {
             .padding(.top, 4)
             .padding(.bottom, 8)
 
-            // Active Tab Content with liquid blur-scale spring transition
+            // Active Tab Content with Motion-style directional shared-axis slide transition
             ZStack {
+                let tabTransition = AnyTransition.directionalSlide(forward: tabSlideForward)
                 switch state.activeTab {
                 case .music:
                     MusicLyricsView(
@@ -332,21 +332,20 @@ struct ExpandedNotchView: View {
                         universalMedia: state.universalMediaService,
                         lyrics: state.lyricsService
                     )
-                    .transition(.liquidMorph)
+                    .transition(tabTransition)
                 case .focus:
                     FocusHubView(
                         timerService: state.timerService,
-                        ledService: state.ledService,
                         subMode: $state.focusSubMode
                     )
-                    .transition(.liquidMorph)
+                    .transition(tabTransition)
                 case .shelf:
                     FileShelfView(
                         shelf: state.fileShelfService,
                         converter: state.fileConverterService,
                         subMode: $state.filesSubMode
                     )
-                    .transition(.liquidMorph)
+                    .transition(tabTransition)
                 case .system:
                     SystemHubView(
                         monitor: state.monitorService,
@@ -355,24 +354,33 @@ struct ExpandedNotchView: View {
                         hud: state.hudService,
                         subMode: $state.systemSubMode
                     )
-                    .transition(.liquidMorph)
+                    .transition(tabTransition)
                 case .clipboard:
                     ClipboardHistoryView(clipboard: state.clipboardService)
-                        .transition(.liquidMorph)
+                        .transition(tabTransition)
                 case .screenTime:
                     ScreenTimeView(screenTime: state.screenTimeService)
-                        .transition(.liquidMorph)
+                        .transition(tabTransition)
                 case .currency:
                     MarketsHubView(
                         marketService: state.marketService,
                         currencyService: state.currencyService,
                         subMode: $state.marketsSubMode
                     )
-                    .transition(.liquidMorph)
+                    .transition(tabTransition)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
             .animation(.spring(response: 0.34, dampingFraction: 0.82), value: state.activeTab)
+            .onChange(of: state.activeTab) { _, newTab in
+                let newIndex = NotchTab.allCases.firstIndex(of: newTab) ?? 0
+                tabSlideForward = newIndex >= previousTabIndex
+                previousTabIndex = newIndex
+            }
+            .onAppear {
+                previousTabIndex = NotchTab.allCases.firstIndex(of: state.activeTab) ?? 0
+            }
         }
     }
 }

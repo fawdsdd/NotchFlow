@@ -198,8 +198,11 @@ struct ClipboardHistoryView: View {
                                 onPin: { clipboard.togglePin(item) },
                                 onDelete: { clipboard.delete(item) }
                             )
+                            .transition(.autoAnimateItem)
+                            .scrollDrivenDepth()
                         }
                     }
+                    .autoAnimateList(value: filteredItems.map(\.id))
                 }
             }
         }

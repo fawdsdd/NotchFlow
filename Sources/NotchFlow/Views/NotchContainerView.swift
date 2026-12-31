@@ -29,9 +29,6 @@ struct NotchContainerView: View {
             case .timerCompleted(_, _, let color): return color
             }
         }
-        if !state.isExpanded && state.ledService.isEnabled {
-            return state.ledService.theme.color
-        }
         if state.shouldShowExternalAudioBar && (state.activeTab == .music || !state.isExpanded) {
             return state.universalMediaService.externalMedia.source.accentColor
         }
@@ -217,7 +214,6 @@ struct NotchContainerView: View {
                             shelf: state.fileShelfService,
                             utilities: state.utilitiesService,
                             timerService: state.timerService,
-                            ledService: state.ledService,
                             hudService: state.hudService,
                             marketService: state.marketService
                         )
@@ -239,7 +235,6 @@ struct NotchContainerView: View {
             .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.shouldShowExternalAudioBar)
             .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.liveLyricsStyle)
             .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.hasActiveHUD)
-            .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.ledService.isEnabled)
             .animation(reduceMotion ? .easeOut(duration: 0.15) : NotchSpring.snappy, value: state.hasBelowNotchStrip)
             .onChange(of: state.isExpanded) { _, expanded in
                 choreographExpandedContent(expanded)

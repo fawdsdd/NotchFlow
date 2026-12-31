@@ -120,7 +120,6 @@ final class NotchState: ObservableObject {
     let marketService: MarketWatchService
     let timerService: TimerCountdownService
     let statsService: SystemStatsService
-    let ledService: LEDBannerService
     let hudService: NotchHUDService
 
     private var cancellables = Set<AnyCancellable>()
@@ -168,7 +167,6 @@ final class NotchState: ObservableObject {
         self.marketService = MarketWatchService()
         self.timerService = timers
         self.statsService = stats
-        self.ledService = LEDBannerService()
         self.hudService = hud
 
         // Forward live-activity changes that impact compact Dynamic Island sizing
@@ -193,11 +191,6 @@ final class NotchState: ObservableObject {
             .store(in: &cancellables)
 
         hud.$activeHUD
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.objectWillChange.send() }
-            .store(in: &cancellables)
-
-        ledService.$isEnabled
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
@@ -232,7 +225,6 @@ final class NotchState: ObservableObject {
 
     var hasBelowNotchStrip: Bool {
         hasActiveHUD ||
-        ledService.isEnabled ||
         shouldShowExternalAudioBar ||
         shouldShowCompactLyricBar ||
         (timerService.displayedNotchTimer != nil) ||
@@ -248,10 +240,6 @@ final class NotchState: ObservableObject {
         if let hud = hudService.activeHUD {
             let hudHeight: CGFloat = hud.isSliderHUD ? 26 : 38
             return CGSize(width: max(notchWidth + 170, 360), height: notchHeight + hudHeight)
-        }
-
-        if ledService.isEnabled {
-            return CGSize(width: max(notchWidth + 210, 420), height: notchHeight + 32)
         }
 
         let hasWingsContent = musicService.track.hasTrack ||

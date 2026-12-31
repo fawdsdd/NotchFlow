@@ -1400,6 +1400,197 @@ struct PullToRefreshContainer<Content: View>: View {
     }
 }
 
+// MARK: - 1. Motion (Framer Motion) — Directional Shared-Axis Transition & Magnetic Hover
+
+extension AnyTransition {
+    /// Spatial directional transition for horizontal tab / mode switches (like Motion AnimatePresence).
+    static func directionalSlide(forward: Bool) -> AnyTransition {
+        let enterOffset: CGFloat = forward ? 22 : -22
+        let exitOffset: CGFloat = forward ? -18 : 18
+        return .asymmetric(
+            insertion: .opacity
+                .combined(with: .offset(x: enterOffset, y: 0))
+                .combined(with: .scale(scale: 0.978, anchor: .center)),
+            removal: .opacity
+                .combined(with: .offset(x: exitOffset, y: 0))
+                .combined(with: .scale(scale: 0.985, anchor: .center))
+        )
+    }
+
+    /// AutoAnimate-style item insertion/removal transition for dynamic lists and grids.
+    static var autoAnimateItem: AnyTransition {
+        .asymmetric(
+            insertion: .opacity
+                .combined(with: .scale(scale: 0.94, anchor: .top))
+                .combined(with: .offset(y: -6)),
+            removal: .opacity
+                .combined(with: .scale(scale: 0.92, anchor: .center))
+        )
+    }
+}
+
+/// Cursor-attracted magnetic micro-pull on hover (Framer Motion / Apple spatial feel).
+struct MagneticHoverModifier: ViewModifier {
+    var strength: CGFloat = 2.4
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var offset: CGSize = .zero
+    @State private var isHovered: Bool = false
+
+    func body(content: Content) -> some View {
+        content
+            .offset(reduceMotion ? .zero : offset)
+            .scaleEffect(reduceMotion ? 1.0 : (isHovered ? 1.03 : 1.0))
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .onContinuousHover { phase in
+                            guard !reduceMotion else { return }
+                            switch phase {
+                            case .active(let loc):
+                                let w = max(1, geo.size.width)
+                                let h = max(1, geo.size.height)
+                                let nx = ((loc.x / w) - 0.5) * 2.0
+                                let ny = ((loc.y / h) - 0.5) * 2.0
+                                let clampedX = max(-1, min(1, nx)) * strength
+                                let clampedY = max(-1, min(1, ny)) * (strength * 0.8)
+                                withAnimation(NotchSpring.magneticPeek) {
+                                    isHovered = true
+                                    offset = CGSize(width: clampedX, height: clampedY)
+                                }
+                            case .ended:
+                                withAnimation(NotchSpring.tactile) {
+                                    isHovered = false
+                                    offset = .zero
+                                }
+                            }
+                        }
+                }
+            )
+    }
+}
+
+// MARK: - 2. AutoAnimate (@formkit/auto-animate) — Zero-Config List Reflow
+
+/// Single-line list/grid reflow animator for sorting, filtering, pinning, insertion, and deletion.
+struct AutoAnimateListModifier<Value: Equatable>: ViewModifier {
+    let value: Value
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .animation(reduceMotion ? .easeOut(duration: 0.14) : NotchSpring.fluid, value: value)
+    }
+}
+
+// MARK: - 3. GSAP (GreenSock) — Scroll-Driven Depth & Choreographed Stage Timelines
+
+/// macOS 14+ GPU scroll-driven card depth, scale, and gentle parallax inside ScrollViews.
+struct ScrollDrivenDepthModifier: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if reduceMotion {
+            content
+        } else {
+            content
+                .scrollTransition(.interactive.threshold(.visible(0.10)), axis: .vertical) { view, phase in
+                    view
+                        .opacity(phase.isIdentity ? 1.0 : 0.62)
+                        .scaleEffect(phase.isIdentity ? 1.0 : 0.962)
+                        .offset(y: phase.isIdentity ? 0 : (phase.value > 0 ? 5 : -5))
+                }
+        }
+    }
+}
+
+/// Multi-stage choreographed entrance timeline (GSAP stagger/timeline feel).
+struct ChoreographedStageModifier: ViewModifier {
+    let stage: Int
+    var step: Double = 0.055
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var revealed: Bool = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(reduceMotion || revealed ? 1.0 : 0.0)
+            .offset(y: (reduceMotion || revealed) ? 0 : 9)
+            .scaleEffect((reduceMotion || revealed) ? 1.0 : 0.985)
+            .onAppear {
+                if reduceMotion {
+                    revealed = true
+                    return
+                }
+                let delay = Double(max(0, min(stage, 8))) * step
+                withAnimation(.spring(response: 0.36, dampingFraction: 0.84).delay(delay)) {
+                    revealed = true
+                }
+            }
+    }
+}
+
+// MARK: - 4. Anime.js — Vector Path Shape for Smooth `.trim` Stroke-Drawing
+
+/// Smooth quadratic-curve vector path for Anime.js-style left-to-right sparkline stroke drawing.
+struct SparklineCurveShape: Shape {
+    let values: [Double]
+
+    func path(in rect: CGRect) -> Path {
+        guard values.count >= 2 else {
+            var flat = Path()
+            flat.move(to: CGPoint(x: 0, y: rect.midY))
+            flat.addLine(to: CGPoint(x: rect.width, y: rect.midY))
+            return flat
+        }
+
+        let minV = values.min() ?? 0
+        let maxV = values.max() ?? 1
+        let span = max(maxV - minV, max(abs(minV) * 0.001, 0.000001))
+        let stepX = rect.width / CGFloat(values.count - 1)
+        let padY: CGFloat = 2.5
+        let usableH = max(1, rect.height - padY * 2)
+
+        let points: [CGPoint] = values.enumerated().map { idx, val in
+            let x = CGFloat(idx) * stepX
+            let norm = CGFloat((val - minV) / span)
+            let y = rect.height - padY - norm * usableH
+            return CGPoint(x: x, y: y)
+        }
+
+        var line = Path()
+        line.move(to: points[0])
+        for i in 1..<points.count {
+            let prev = points[i - 1]
+            let curr = points[i]
+            let mid = CGPoint(x: (prev.x + curr.x) / 2, y: (prev.y + curr.y) / 2)
+            line.addQuadCurve(to: mid, control: prev)
+        }
+        if let last = points.last {
+            line.addLine(to: last)
+        }
+        return line
+    }
+}
+
+extension View {
+    func magneticHover(strength: CGFloat = 2.4) -> some View {
+        modifier(MagneticHoverModifier(strength: strength))
+    }
+
+    func autoAnimateList<V: Equatable>(value: V) -> some View {
+        modifier(AutoAnimateListModifier(value: value))
+    }
+
+    func scrollDrivenDepth() -> some View {
+        modifier(ScrollDrivenDepthModifier())
+    }
+
+    func choreographedStage(_ stage: Int, step: Double = 0.055) -> some View {
+        modifier(ChoreographedStageModifier(stage: stage, step: step))
+    }
+}
+
 
 
 

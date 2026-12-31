@@ -14,7 +14,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lyricsTwoLineItem: NSMenuItem?
     private var lyricsOffItem: NSMenuItem?
     private var hudToggleItem: NSMenuItem?
-    private var ledToggleItem: NSMenuItem?
     private var hoverCalmItem: NSMenuItem?
     private var hoverBalancedItem: NSMenuItem?
     private var hoverFastItem: NSMenuItem?
@@ -133,12 +132,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.hudToggleItem = hudItem
         menu.addItem(hudItem)
 
-        let ledItem = NSMenuItem(title: "Scrolling LED Status Banner", action: #selector(toggleLEDBanner), keyEquivalent: "")
-        ledItem.target = self
-        ledItem.state = notchState.ledService.isEnabled ? .on : .off
-        self.ledToggleItem = ledItem
-        menu.addItem(ledItem)
-
         menu.addItem(.separator())
 
         let awakeItem = NSMenuItem(title: "Keep Awake (Caffeine)", action: #selector(toggleKeepAwake), keyEquivalent: "")
@@ -200,13 +193,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] enabled in
                 self?.hudToggleItem?.state = enabled ? .on : .off
-            }
-            .store(in: &cancellables)
-
-        notchState.ledService.$isEnabled
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] enabled in
-                self?.ledToggleItem?.state = enabled ? .on : .off
             }
             .store(in: &cancellables)
 
@@ -276,10 +262,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleHardwareHUD() {
         notchState.hudService.isHardwareHUDEnabled.toggle()
-    }
-
-    @objc private func toggleLEDBanner() {
-        notchState.ledService.isEnabled.toggle()
     }
 
     @objc private func toggleKeepAwake() {

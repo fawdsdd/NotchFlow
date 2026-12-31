@@ -8,7 +8,6 @@ struct CompactNotchView: View {
     @ObservedObject var shelf: FileShelfService
     @ObservedObject var utilities: DisplayUtilitiesService
     @ObservedObject var timerService: TimerCountdownService
-    @ObservedObject var ledService: LEDBannerService
     @ObservedObject var hudService: NotchHUDService
     @ObservedObject var marketService: MarketWatchService
 
@@ -30,21 +29,10 @@ struct CompactNotchView: View {
             }
             .frame(height: state.notchHeight)
 
-            // Below-notch Live Activity / HUD / LED / External Audio / Lyrics / Timer / Event / Market Ticker strip
+            // Below-notch Live Activity / HUD / External Audio / Lyrics / Timer / Event / Market Ticker strip
             if let hud = hudService.activeHUD {
                 hudOverlayStrip(hud)
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .top)), removal: .opacity))
-            } else if ledService.isEnabled {
-                LEDMarqueeStrip(
-                    message: ledService.message,
-                    color: ledService.theme.color,
-                    pointsPerSecond: ledService.speed.pointsPerSecond,
-                    fontSize: 12.5
-                )
-                .frame(height: 24)
-                .padding(.horizontal, 14)
-                .padding(.bottom, 5)
-                .transition(.opacity)
             } else if state.shouldShowExternalAudioBar {
                 externalAudioStrip(universalMedia.externalMedia)
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -65,14 +53,10 @@ struct CompactNotchView: View {
         .padding(.horizontal, 10)
         .contentShape(Rectangle())
         .animation(NotchSpring.snappy, value: hudService.activeHUD)
-        .animation(NotchSpring.snappy, value: ledService.isEnabled)
         .animation(NotchSpring.snappy, value: state.shouldShowExternalAudioBar)
         .onTapGesture {
             if hudService.activeHUD != nil {
                 hudService.dismissNow()
-            } else if ledService.isEnabled {
-                state.focusSubMode = .led
-                state.expand(tab: .focus)
             } else if state.isAnyAudioPlaying {
                 state.expand(tab: .music)
             } else if timerService.displayedNotchTimer != nil {
@@ -96,11 +80,6 @@ struct CompactNotchView: View {
     private var leftWing: some View {
         if let hud = hudService.activeHUD {
             hudLeftIcon(hud)
-        } else if ledService.isEnabled {
-            Circle()
-                .fill(ledService.theme.color)
-                .frame(width: 8, height: 8)
-                .shadow(color: ledService.theme.color, radius: 5)
         } else if state.shouldShowExternalAudioBar {
             let ext = universalMedia.externalMedia
             if let art = ext.artwork {
@@ -185,14 +164,6 @@ struct CompactNotchView: View {
     private var rightWing: some View {
         if let hud = hudService.activeHUD {
             hudRightLabel(hud)
-        } else if ledService.isEnabled {
-            Text("LED")
-                .font(.system(size: 9, weight: .black, design: .monospaced))
-                .foregroundColor(ledService.theme.color)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1.5)
-                .background(ledService.theme.color.opacity(0.2))
-                .clipShape(Capsule())
         } else if state.shouldShowExternalAudioBar {
             let ext = universalMedia.externalMedia
             HStack(spacing: 6) {
