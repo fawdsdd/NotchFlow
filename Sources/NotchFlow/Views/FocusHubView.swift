@@ -16,15 +16,25 @@ struct FocusHubView: View {
         let extraTimers = timerService.timers.filter { $0.id != activePomo?.id }
 
         HStack(spacing: 12) {
-            // Left: Interactive Circular Pomodoro Clock Dial (default 25 min, hold & drag ring)
+            // Left Module: Warm Amber-Tinted Pomodoro & Timer Card
             VStack(spacing: 7) {
-                HStack(spacing: 5) {
-                    Image(systemName: "flame.fill")
-                        .font(.system(size: 10.5))
-                        .foregroundColor(.white.opacity(0.86))
-                    Text("Pomodoro")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundColor(.white.opacity(0.92))
+                HStack(spacing: 6) {
+                    ZStack {
+                        Circle()
+                            .fill(Color(red: 1.0, green: 0.58, blue: 0.34).opacity(0.20))
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(Color(red: 1.0, green: 0.72, blue: 0.46).opacity(0.45), lineWidth: 0.75)
+                            )
+                            .frame(width: 20, height: 20)
+                        Image(systemName: "flame.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(Color(red: 1.0, green: 0.74, blue: 0.46))
+                    }
+
+                    Text("Pomodoro Timer")
+                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .foregroundColor(.white.opacity(0.95))
 
                     Spacer()
 
@@ -52,10 +62,20 @@ struct FocusHubView: View {
                         MetalBadge(text: "LIVE", preset: .gold, dotColor: pomo.color.color)
                     } else {
                         Text(isScrubbingPomodoro ? "\(pomodoroMinutes) min" : "Hold ring")
-                            .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                            .foregroundColor(.white.opacity(isScrubbingPomodoro ? 0.85 : 0.44))
+                            .font(.system(size: 9, weight: .medium, design: .rounded))
+                            .foregroundColor(Color(red: 1.0, green: 0.80, blue: 0.62).opacity(isScrubbingPomodoro ? 0.92 : 0.56))
                     }
                 }
+
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(red: 1.0, green: 0.68, blue: 0.42).opacity(0.28), Color.clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(height: 0.75)
 
                 Spacer(minLength: 0)
 
@@ -67,7 +87,7 @@ struct FocusHubView: View {
                         timerService.adjustActivePomodoro(minutes: updatedMinutes)
                     }
                 )
-                .frame(width: 170, height: 170)
+                .frame(width: 164, height: 164)
 
                 Spacer(minLength: 0)
 
@@ -143,7 +163,12 @@ struct FocusHubView: View {
             .padding(.vertical, 10)
             .frame(width: 244)
             .frame(maxHeight: .infinity)
-            .liquidGlassSurface(cornerRadius: 16, tint: .white, tintOpacity: 0.045)
+            .liquidGlassSurface(
+                cornerRadius: 16,
+                tint: Color(red: 1.0, green: 0.62, blue: 0.36),
+                tintOpacity: 0.06,
+                accentBorder: Color(red: 1.0, green: 0.68, blue: 0.42).opacity(0.26)
+            )
             .borderBeam(
                 size: .md,
                 colorVariant: .sunset,
@@ -153,7 +178,7 @@ struct FocusHubView: View {
                 duration: 4.8
             )
 
-            // Right: Combined To-Do List + Compact Running Timers Strip (when extra timers are active)
+            // Right Module: Cool Glacier-Cyan To-Do List Card (clearly distinct sibling surface)
             VStack(alignment: .leading, spacing: 7) {
                 if !extraTimers.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -184,20 +209,28 @@ struct FocusHubView: View {
                                     .buttonStyle(.plain)
                                 }
                                 .padding(.horizontal, 9)
-                                .padding(.vertical, 4.5)
+                                .padding(.vertical, 4)
                                 .background(Color.white.opacity(0.06))
                                 .overlay(Capsule().strokeBorder(timer.color.color.opacity(0.35), lineWidth: 0.75))
                                 .clipShape(Capsule())
                             }
                         }
                     }
-                    .frame(height: 26)
+                    .frame(height: 24)
                 }
 
                 TodoListView(todo: todoService, isEmbedded: true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .liquidGlassSurface(
+                cornerRadius: 16,
+                tint: Color(red: 0.42, green: 0.86, blue: 1.0),
+                tintOpacity: 0.055,
+                accentBorder: Color(red: 0.56, green: 0.90, blue: 1.0).opacity(0.26)
+            )
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
@@ -219,6 +252,9 @@ struct DaysLeftHubView: View {
     @State private var countdownListWaveTrigger: Int = 0
     @State private var recentlyAddedCountdown: Bool = false
     @State private var isCalendarOpen: Bool = false
+    @State private var hoveredEmoji: String? = nil
+    @FocusState private var isEventInputFocused: Bool
+    @Namespace private var emojiPillNS
 
     private let quickEmojis = ["✈️", "🎂", "🎓", "🚀", "🎉", "❤️", "🏖️", "🎯"]
 
@@ -231,7 +267,7 @@ struct DaysLeftHubView: View {
 
     private var eventsBody: some View {
         HStack(spacing: 12) {
-            // Left: Sleek Futuristic Apple Countdown Composer with Vertical Distortion Wave rising from the bottom Add Countdown button
+            // Left: Sleek macOS Liquid Glass Countdown Composer with Vertical Distortion Wave rising from the bottom Add Countdown button
             DistortionWaveView(
                 trigger: countdownWaveTrigger,
                 origin: UnitPoint(x: 0.5, y: 0.89),
@@ -240,7 +276,7 @@ struct DaysLeftHubView: View {
                 style: .panelSweep,
                 cornerRadius: 16
             ) {
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         MetalText(
                             text: "NEW MILESTONE",
@@ -253,84 +289,147 @@ struct DaysLeftHubView: View {
                         MetalBadge(text: "HORIZON", preset: .silver)
                     }
 
-                    // Orbital Emoji Emblem + Obsidian Capsule Event Title Field
+                    // Integrated Selected Emoji + Event Name Liquid Glass Input (soft focus glow only when active)
                     HStack(spacing: 7) {
-                        ZStack {
-                            Circle()
-                                .fill(Color(red: 0.02, green: 0.035, blue: 0.07).opacity(0.68))
-                                .overlay(
-                                    Circle()
-                                        .strokeBorder(
-                                            LinearGradient(
-                                                colors: [Color(red: 0.72, green: 0.92, blue: 1.0).opacity(0.42), Color.white.opacity(0.08)],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            ),
-                                            lineWidth: 0.85
-                                        )
-                                )
-                                .frame(width: 32, height: 32)
-                            Text(eventEmoji)
-                                .font(.system(size: 16))
-                        }
+                        Text(eventEmoji)
+                            .font(.system(size: 15))
+                            .id(eventEmoji)
+                            .transition(.scale(scale: 0.72).combined(with: .opacity))
+                            .frame(width: 20, height: 20)
 
                         TextField("Event name (e.g. Japan Trip)", text: $eventTitle)
                             .textFieldStyle(.plain)
                             .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6.5)
-                            .background(Color(red: 0.02, green: 0.035, blue: 0.07).opacity(0.58))
-                            .overlay(
-                                Capsule()
-                                    .strokeBorder(
-                                        LinearGradient(
-                                            colors: [Color(red: 0.72, green: 0.92, blue: 1.0).opacity(0.24), Color.white.opacity(0.08)],
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        ),
-                                        lineWidth: 0.85
-                                    )
-                            )
-                            .clipShape(Capsule())
-                    }
+                            .foregroundColor(.white.opacity(0.94))
+                            .focused($isEventInputFocused)
+                            .onChange(of: eventTitle) { _, newValue in
+                                if newValue.count > 42 {
+                                    eventTitle = String(newValue.prefix(42))
+                                }
+                            }
+                            .onKeyPress(.escape) {
+                                guard !eventTitle.isEmpty else { return .ignored }
+                                eventTitle = ""
+                                return .handled
+                            }
 
-                    // Floating Apple Squircle Emoji Strip
-                    HStack(spacing: 4) {
+                        if !eventTitle.isEmpty {
+                            Button(action: {
+                                eventTitle = ""
+                                isEventInputFocused = true
+                            }) {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundColor(.white.opacity(0.42))
+                            }
+                            .buttonStyle(.plain)
+                            .help("Clear (Esc)")
+                            .transition(.scale(scale: 0.75).combined(with: .opacity))
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 31)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(Color.white.opacity(isEventInputFocused ? 0.085 : 0.06))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(
+                                isEventInputFocused
+                                    ? Color(red: 0.62, green: 0.90, blue: 1.0).opacity(0.42)
+                                    : Color.white.opacity(0.09),
+                                lineWidth: isEventInputFocused ? 1.0 : 0.75
+                            )
+                    )
+                    .shadow(
+                        color: isEventInputFocused ? Color(red: 0.46, green: 0.88, blue: 1.0).opacity(0.22) : .clear,
+                        radius: isEventInputFocused ? 7 : 0
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .onTapGesture {
+                        isEventInputFocused = true
+                    }
+                    .animation(.easeOut(duration: 0.16), value: isEventInputFocused)
+                    .animation(NotchSpring.snappy, value: eventEmoji)
+
+                    // Borderless Emoji Row on a Single Subtle Translucent Liquid Glass Pill Track
+                    HStack(spacing: 0) {
                         ForEach(quickEmojis, id: \.self) { em in
                             let selected = (eventEmoji == em)
+                            let hovered = (hoveredEmoji == em && !selected)
+
                             Button(action: {
-                                withAnimation(NotchSpring.snappy) {
+                                NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .default)
+                                withAnimation(.spring(response: 0.32, dampingFraction: 0.74)) {
                                     eventEmoji = em
                                 }
                             }) {
-                                Text(em)
-                                    .font(.system(size: 13))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 4)
-                                    .background(
-                                        selected
-                                            ? Color(red: 0.56, green: 0.88, blue: 1.0).opacity(0.18)
-                                            : Color.white.opacity(0.04)
-                                    )
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .strokeBorder(
-                                                selected
-                                                    ? Color(red: 0.72, green: 0.94, blue: 1.0).opacity(0.55)
-                                                    : Color.white.opacity(0.07),
-                                                lineWidth: 0.75
+                                ZStack {
+                                    if selected {
+                                        // Subtle radial glow behind the active emoji
+                                        Circle()
+                                            .fill(
+                                                RadialGradient(
+                                                    colors: [
+                                                        Color(red: 0.56, green: 0.90, blue: 1.0).opacity(0.30),
+                                                        Color.clear
+                                                    ],
+                                                    center: .center,
+                                                    startRadius: 1,
+                                                    endRadius: 15
+                                                )
                                             )
-                                    )
-                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                            .frame(width: 28, height: 28)
+
+                                        // Sliding frosted-glass pill animated via matchedGeometryEffect
+                                        Capsule(style: .continuous)
+                                            .fill(Color.white.opacity(0.15))
+                                            .overlay(
+                                                Capsule(style: .continuous)
+                                                    .strokeBorder(
+                                                        LinearGradient(
+                                                            colors: [Color.white.opacity(0.28), Color.white.opacity(0.08)],
+                                                            startPoint: .top,
+                                                            endPoint: .bottom
+                                                        ),
+                                                        lineWidth: 0.75
+                                                    )
+                                            )
+                                            .matchedGeometryEffect(id: "selectedEmojiGlassPill", in: emojiPillNS)
+                                    }
+
+                                    Text(em)
+                                        .font(.system(size: 13.5))
+                                        .scaleEffect(selected ? 1.12 : (hovered ? 1.04 : 0.95))
+                                        .opacity(selected ? 1.0 : (hovered ? 0.90 : 0.55))
+                                }
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 26)
+                                .contentShape(Capsule())
                             }
-                            .buttonStyle(TactileSpringButtonStyle(scale: 0.93))
+                            .buttonStyle(.plain)
+                            .onHover { isOver in
+                                withAnimation(.easeOut(duration: 0.14)) {
+                                    hoveredEmoji = isOver ? em : (hoveredEmoji == em ? nil : hoveredEmoji)
+                                }
+                            }
                         }
                     }
+                    .padding(3)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(Color.white.opacity(0.05))
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.7)
+                    )
 
-                    // Futuristic Spatial Date Trigger Capsule + Sleek Tactile Pin-to-Notch Pill
-                    HStack(spacing: 6) {
+                    // Date Trigger Pill (primary date + understated delta) + High-Contrast Primary Pin CTA
+                    HStack(spacing: 7) {
                         Button(action: {
                             withAnimation(NotchSpring.fluid) {
                                 isCalendarOpen.toggle()
@@ -342,97 +441,94 @@ struct DaysLeftHubView: View {
                                     .font(.system(size: 10, weight: .semibold))
                                     .foregroundColor(
                                         isCalendarOpen
-                                            ? Color(red: 0.56, green: 0.92, blue: 1.0)
-                                            : Color(red: 0.68, green: 0.90, blue: 1.0).opacity(0.80)
+                                            ? Color(red: 0.62, green: 0.92, blue: 1.0)
+                                            : .white.opacity(0.58)
                                     )
 
                                 Text(formattedEventDateChip)
-                                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                                    .foregroundColor(.white.opacity(0.92))
+                                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                    .foregroundColor(.white.opacity(0.95))
                                     .lineLimit(1)
 
                                 Text(eventDeltaShortBadge)
-                                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1.5)
-                                    .background(Color(red: 0.44, green: 0.86, blue: 1.0).opacity(0.18))
-                                    .foregroundColor(Color(red: 0.72, green: 0.94, blue: 1.0))
+                                    .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                                    .padding(.horizontal, 4.5)
+                                    .padding(.vertical, 1)
+                                    .background(Color.white.opacity(0.06))
+                                    .foregroundColor(.white.opacity(0.48))
                                     .clipShape(Capsule())
 
                                 Spacer(minLength: 0)
 
                                 Image(systemName: isCalendarOpen ? "chevron.right" : "chevron.down")
                                     .font(.system(size: 8, weight: .bold))
-                                    .foregroundColor(.white.opacity(0.45))
+                                    .foregroundColor(.white.opacity(0.38))
                             }
-                            .padding(.horizontal, 9.5)
-                            .padding(.vertical, 5.5)
+                            .padding(.horizontal, 10)
+                            .frame(height: 30)
+                            .frame(maxWidth: .infinity)
                             .background(
-                                isCalendarOpen
-                                    ? LinearGradient(
-                                        colors: [
-                                            Color(red: 0.40, green: 0.84, blue: 1.0).opacity(0.20),
-                                            Color(red: 0.62, green: 0.48, blue: 1.0).opacity(0.16)
-                                        ],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                    : LinearGradient(
-                                        colors: [
-                                            Color(red: 0.02, green: 0.035, blue: 0.07).opacity(0.62),
-                                            Color(red: 0.02, green: 0.035, blue: 0.07).opacity(0.54)
-                                        ],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
+                                Capsule(style: .continuous)
+                                    .fill(Color.white.opacity(isCalendarOpen ? 0.11 : 0.06))
                             )
                             .overlay(
-                                Capsule()
+                                Capsule(style: .continuous)
                                     .strokeBorder(
                                         isCalendarOpen
-                                            ? Color(red: 0.68, green: 0.94, blue: 1.0).opacity(0.62)
-                                            : Color(red: 0.70, green: 0.90, blue: 1.0).opacity(0.22),
-                                        lineWidth: 0.8
+                                            ? Color(red: 0.62, green: 0.90, blue: 1.0).opacity(0.36)
+                                            : Color.white.opacity(0.09),
+                                        lineWidth: 0.75
                                     )
                             )
-                            .clipShape(Capsule())
                             .contentShape(Capsule())
                         }
                         .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
                         .help("Open futuristic calendar picker")
 
+                        // High-Contrast Primary Pin CTA
                         Button(action: {
+                            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
                             withAnimation(NotchSpring.snappy) {
                                 pinNewEventToNotch.toggle()
                             }
                         }) {
                             HStack(spacing: 4) {
                                 Image(systemName: pinNewEventToNotch ? "pin.fill" : "pin")
-                                    .font(.system(size: 9, weight: .semibold))
+                                    .font(.system(size: 9.5, weight: .bold))
                                 Text("Pin")
-                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
                             }
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5.5)
+                            .padding(.horizontal, 11)
+                            .frame(height: 30)
                             .background(
-                                pinNewEventToNotch
-                                    ? Color(red: 0.50, green: 0.86, blue: 1.0).opacity(0.18)
-                                    : Color.white.opacity(0.06)
+                                Capsule(style: .continuous)
+                                    .fill(
+                                        pinNewEventToNotch
+                                            ? Color.white.opacity(0.95)
+                                            : Color.white.opacity(0.07)
+                                    )
                             )
                             .overlay(
-                                Capsule()
+                                Capsule(style: .continuous)
                                     .strokeBorder(
                                         pinNewEventToNotch
-                                            ? Color(red: 0.68, green: 0.92, blue: 1.0).opacity(0.45)
+                                            ? Color.white.opacity(0.35)
                                             : Color.white.opacity(0.10),
                                         lineWidth: 0.75
                                     )
                             )
-                            .foregroundColor(pinNewEventToNotch ? Color(red: 0.78, green: 0.95, blue: 1.0) : .white.opacity(0.55))
-                            .clipShape(Capsule())
+                            .foregroundColor(
+                                pinNewEventToNotch
+                                    ? Color(red: 0.05, green: 0.07, blue: 0.12)
+                                    : .white.opacity(0.76)
+                            )
+                            .shadow(
+                                color: pinNewEventToNotch ? Color.white.opacity(0.16) : .clear,
+                                radius: pinNewEventToNotch ? 6 : 0
+                            )
                             .contentShape(Capsule())
                         }
-                        .buttonStyle(TactileSpringButtonStyle(scale: 0.94))
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
                         .help("Pin countdown to collapsed notch")
                     }
 
@@ -442,7 +538,12 @@ struct DaysLeftHubView: View {
                 .padding(11)
                 .frame(width: 266)
                 .frame(maxHeight: .infinity)
-                .liquidGlassSurface(cornerRadius: 16, tint: .cyan, tintOpacity: 0.045)
+                .liquidGlassSurface(
+                    cornerRadius: 16,
+                    tint: .white,
+                    tintOpacity: 0.045,
+                    accentBorder: Color.white.opacity(0.10)
+                )
             } overlay: {
                 // Live unbent source button anchored at bottom (wave opens upward from here!)
                 VStack {

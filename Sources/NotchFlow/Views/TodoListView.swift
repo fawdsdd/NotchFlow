@@ -6,58 +6,57 @@ struct TodoListView: View {
     var isEmbedded: Bool = false
 
     @State private var draftTitle: String = ""
-    @FocusState private var isInputFocused: Bool
 
     var body: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: isEmbedded ? 7 : 9) {
-                // Quick-Add Bar (press Enter to add immediately)
-                HStack(spacing: 7) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(
-                                draftTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                    ? Color(red: 0.62, green: 0.88, blue: 1.0).opacity(0.65)
-                                    : Color(red: 0.54, green: 0.92, blue: 1.0)
+                // Dedicated To-Do List Module Header (clearly distinguishes tasks from Pomodoro Timer)
+                HStack(spacing: 6) {
+                    ZStack {
+                        Circle()
+                            .fill(Color(red: 0.44, green: 0.86, blue: 1.0).opacity(0.18))
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(Color(red: 0.64, green: 0.92, blue: 1.0).opacity(0.45), lineWidth: 0.75)
                             )
-
-                        TextField("Add a task… (Press Enter)", text: $draftTitle)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                            .foregroundColor(.white)
-                            .focused($isInputFocused)
-                            .onSubmit { submitDraft() }
-
-                        if !draftTitle.isEmpty {
-                            Button(action: { draftTitle = "" }) {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.white.opacity(0.46))
-                            }
-                            .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
-                        }
+                            .frame(width: 20, height: 20)
+                        Image(systemName: "checklist")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(Color(red: 0.64, green: 0.92, blue: 1.0))
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color(red: 0.02, green: 0.035, blue: 0.072).opacity(0.58))
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [
-                                        isInputFocused
-                                            ? Color(red: 0.64, green: 0.92, blue: 1.0).opacity(0.55)
-                                            : Color(red: 0.72, green: 0.92, blue: 1.0).opacity(0.22),
-                                        Color.white.opacity(0.08)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 0.85
-                            )
+
+                    Text("To-Do List")
+                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .foregroundColor(.white.opacity(0.95))
+
+                    Spacer()
+
+                    MetalBadge(
+                        text: todo.pendingCount == 0 ? "ALL CLEAR" : "\(todo.pendingCount) OPEN",
+                        preset: todo.pendingCount == 0 ? .chromatic : .silver
                     )
-                    .clipShape(Capsule())
+                }
+
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(red: 0.56, green: 0.90, blue: 1.0).opacity(0.28), Color.clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(height: 0.75)
+
+                // Quick-Add Bar (Clean hairline-edge NotchTextField, press Enter to add, Esc to clear)
+                HStack(spacing: 7) {
+                    NotchTextField(
+                        text: $draftTitle,
+                        placeholder: "Add a to-do task… (Press Enter)",
+                        prefixIcon: "plus.circle",
+                        size: .sm,
+                        clearable: true,
+                        onSubmit: submitDraft
+                    )
 
                     let canAdd = !draftTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     Button(action: submitDraft) {
@@ -68,7 +67,7 @@ struct TodoListView: View {
                                 .font(.system(size: 10, weight: .bold, design: .rounded))
                         }
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+                        .frame(height: 28)
                         .background(
                             canAdd
                                 ? LinearGradient(
@@ -83,17 +82,12 @@ struct TodoListView: View {
                                 )
                         )
                         .foregroundColor(canAdd ? .black : .white.opacity(0.40))
-                        .clipShape(Capsule())
-                        .contentShape(Capsule())
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                     .buttonStyle(TactileSpringButtonStyle(scale: 0.95))
                     .magneticHover(strength: 1.8)
                     .disabled(!canAdd)
-
-                    MetalBadge(
-                        text: todo.pendingCount == 0 ? "CLEAR" : "\(todo.pendingCount) OPEN",
-                        preset: todo.pendingCount == 0 ? .chromatic : .silver
-                    )
                 }
 
                 // Task List or Minimalist Empty State
@@ -187,30 +181,29 @@ struct TodoListView: View {
     }
 
     private var emptyStateView: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 7) {
             ZStack {
                 Circle()
                     .stroke(Color(red: 0.58, green: 0.88, blue: 1.0).opacity(0.22), style: StrokeStyle(lineWidth: 0.9, dash: [3, 4]))
-                    .frame(width: 52, height: 52)
+                    .frame(width: 46, height: 46)
                 Circle()
                     .fill(Color.white.opacity(0.06))
                     .overlay(Circle().strokeBorder(Color(red: 0.74, green: 0.92, blue: 1.0).opacity(0.26), lineWidth: 0.8))
-                    .frame(width: 40, height: 40)
+                    .frame(width: 36, height: 36)
                 Image(systemName: "checklist")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundColor(Color(red: 0.68, green: 0.92, blue: 1.0).opacity(0.82))
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(Color(red: 0.68, green: 0.92, blue: 1.0).opacity(0.84))
             }
-            Text("All tasks clear")
-                .font(.system(size: 12.5, weight: .semibold, design: .rounded))
-                .foregroundColor(.white.opacity(0.90))
-            Text("Type a quick task above and press Enter. Check items off to trigger the magical dissolve.")
-                .font(.system(size: 10.5))
-                .foregroundColor(.white.opacity(0.48))
+            Text("No tasks yet")
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .foregroundColor(.white.opacity(0.88))
+            Text("Type a task above and press Enter. Check items off for the magical sparkle dissolve.")
+                .font(.system(size: 10))
+                .foregroundColor(.white.opacity(0.46))
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
+                .padding(.horizontal, 24)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .liquidGlassSurface(cornerRadius: 15, tint: .cyan, tintOpacity: 0.04)
     }
 
     private func submitDraft() {

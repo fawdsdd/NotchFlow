@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct ExpandedNotchView: View {
@@ -7,6 +8,8 @@ struct ExpandedNotchView: View {
     @State private var hoveredTab: NotchTab? = nil
     @State private var tabSlideForward: Bool = true
     @State private var previousTabIndex: Int = 0
+    @State private var confirmingQuit: Bool = false
+    @State private var quitResetWorkItem: DispatchWorkItem? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -77,8 +80,8 @@ struct ExpandedNotchView: View {
                 Color.clear
                     .frame(width: max(state.notchWidth, 160), height: state.notchHeight)
 
-                // Right of notch: Unified titanium-glass control capsule
-                HStack {
+                // Right of notch: Unified titanium-glass control capsule + Power / Quit button
+                HStack(spacing: 6) {
                     Spacer(minLength: 0)
                     HStack(spacing: 2) {
                         Button(action: { state.cycleLiveLyricsStyle() }) {
@@ -120,6 +123,45 @@ struct ExpandedNotchView: View {
                         .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
                         .magneticHover(strength: 1.8)
                         .help("Collapse Dynamic Island")
+
+                        Rectangle()
+                            .fill(Color.white.opacity(0.14))
+                            .frame(width: 0.75, height: 12)
+                            .padding(.horizontal, 2)
+
+                        // Turn Off / Quit App button (1st click arms "Quit?", 2nd click quits cleanly)
+                        Button(action: handleQuitTap) {
+                            HStack(spacing: 3.5) {
+                                Image(systemName: "power")
+                                    .font(.system(size: 10, weight: .bold))
+                                if confirmingQuit {
+                                    Text("Quit?")
+                                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                        .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                                }
+                            }
+                            .padding(.horizontal, confirmingQuit ? 7 : 0)
+                            .frame(minWidth: 24, minHeight: 22)
+                            .background(
+                                Capsule()
+                                    .fill(confirmingQuit ? Color(red: 1.0, green: 0.34, blue: 0.38).opacity(0.28) : Color.clear)
+                            )
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(
+                                        confirmingQuit ? Color(red: 1.0, green: 0.48, blue: 0.50).opacity(0.65) : Color.clear,
+                                        lineWidth: 0.75
+                                    )
+                            )
+                            .foregroundColor(
+                                confirmingQuit
+                                    ? Color(red: 1.0, green: 0.72, blue: 0.74)
+                                    : Color(red: 1.0, green: 0.46, blue: 0.50).opacity(0.82)
+                            )
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.92))
+                        .help(confirmingQuit ? "Click again to quit NotchFlow" : "Turn off / Quit NotchFlow")
                     }
                     .padding(.horizontal, 4)
                     .padding(.vertical, 2)
@@ -139,6 +181,7 @@ struct ExpandedNotchView: View {
                             )
                     )
                     .clipShape(Capsule())
+                    .animation(NotchSpring.snappy, value: confirmingQuit)
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.trailing, 16)
@@ -405,6 +448,31 @@ struct ExpandedNotchView: View {
             .onAppear {
                 previousTabIndex = NotchTab.allCases.firstIndex(of: state.activeTab) ?? 0
             }
+            .onDisappear {
+                quitResetWorkItem?.cancel()
+                confirmingQuit = false
+            }
+        }
+    }
+
+    private func handleQuitTap() {
+        if confirmingQuit {
+            quitResetWorkItem?.cancel()
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+            NSApp.terminate(nil)
+        } else {
+            NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .default)
+            withAnimation(NotchSpring.snappy) {
+                confirmingQuit = true
+            }
+            quitResetWorkItem?.cancel()
+            let work = DispatchWorkItem {
+                withAnimation(NotchSpring.snappy) {
+                    confirmingQuit = false
+                }
+            }
+            quitResetWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0, execute: work)
         }
     }
 }

@@ -184,30 +184,17 @@ struct MarketsHubView: View {
                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.75))
                 .clipShape(Capsule())
 
-                // Ticker input
-                HStack(spacing: 5) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 10))
-                        .foregroundColor(.white.opacity(0.42))
-                    TextField(
-                        selectedKind == .crypto
-                            ? "Add crypto (e.g. BTC, DOGE, XRP)"
-                            : "Add ticker (e.g. AAPL, 0700.HK, TSLA)",
-                        text: $tickerInput
-                    )
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white)
-                    .onSubmit { submitTicker() }
-                }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5.5)
-                .background(Color.black.opacity(0.28))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8.5, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
+                // Clean hairline-edge ticker input
+                NotchTextField(
+                    text: $tickerInput,
+                    placeholder: selectedKind == .crypto
+                        ? "Add crypto (e.g. BTC, DOGE, XRP)"
+                        : "Add ticker (e.g. AAPL, 0700.HK, TSLA)",
+                    prefixIcon: "magnifyingglass",
+                    size: .sm,
+                    clearable: true,
+                    onSubmit: submitTicker
                 )
-                .clipShape(RoundedRectangle(cornerRadius: 8.5, style: .continuous))
 
                 let canAdd = !tickerInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 Button(action: submitTicker) {

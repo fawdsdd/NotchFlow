@@ -43,40 +43,13 @@ struct ClipboardHistoryView: View {
         VStack(spacing: 8) {
             // Search & prismatic spatial filter chips
             HStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundColor(Color(red: 0.64, green: 0.88, blue: 1.0).opacity(0.65))
-
-                    TextField("Search text, links, colours…", text: $searchText)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 11))
-                        .foregroundColor(.white)
-
-                    if !searchText.isEmpty {
-                        Button(action: { searchText = "" }) {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 11))
-                                .foregroundColor(.white.opacity(0.48))
-                        }
-                        .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
-                    }
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5.5)
-                .background(Color(red: 0.02, green: 0.035, blue: 0.07).opacity(0.55))
-                .overlay(
-                    Capsule()
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [Color(red: 0.72, green: 0.92, blue: 1.0).opacity(0.24), Color.white.opacity(0.08)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.8
-                        )
+                NotchTextField(
+                    text: $searchText,
+                    placeholder: "Search text, links, colours…",
+                    prefixIcon: "magnifyingglass",
+                    size: .sm,
+                    clearable: true
                 )
-                .clipShape(Capsule())
                 .frame(maxWidth: 215)
 
                 HStack(spacing: 2) {
