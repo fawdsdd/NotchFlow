@@ -5,6 +5,11 @@ import Foundation
 final class ClipboardService: ObservableObject {
     @Published private(set) var items: [ClipboardItem] = []
     @Published private(set) var lastCopiedID: UUID?
+    @Published private(set) var lastRecordedItemID: UUID?
+    /// Increments whenever macOS captures a new Cmd+C entry from any app.
+    @Published private(set) var externalCopySeq: Int = 0
+    /// Increments whenever the user clicks a clipboard row or HEX/RGB button to copy it.
+    @Published private(set) var copyActionSeq: Int = 0
 
     private let maxItems = 60
     private var pollTimer: Timer?
@@ -138,6 +143,9 @@ final class ClipboardService: ObservableObject {
 
         trimHistory()
         saveHistory()
+
+        lastRecordedItemID = inserted.id
+        externalCopySeq &+= 1
     }
 
     func copyToPasteboard(_ item: ClipboardItem) {
@@ -162,9 +170,12 @@ final class ClipboardService: ObservableObject {
             }
         }
 
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
         lastCopiedID = item.id
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-            if self?.lastCopiedID == item.id {
+        copyActionSeq &+= 1
+        let seqSnapshot = copyActionSeq
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.35) { [weak self] in
+            if self?.lastCopiedID == item.id && self?.copyActionSeq == seqSnapshot {
                 self?.lastCopiedID = nil
             }
         }
@@ -175,9 +186,12 @@ final class ClipboardService: ObservableObject {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(text, forType: .string)
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
         lastCopiedID = itemID
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-            if self?.lastCopiedID == itemID {
+        copyActionSeq &+= 1
+        let seqSnapshot = copyActionSeq
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.35) { [weak self] in
+            if self?.lastCopiedID == itemID && self?.copyActionSeq == seqSnapshot {
                 self?.lastCopiedID = nil
             }
         }

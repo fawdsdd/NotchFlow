@@ -35,6 +35,14 @@ cp "${BIN_PATH}" "${MACOS_DIR}/${APP_NAME}"
 chmod +x "${MACOS_DIR}/${APP_NAME}"
 cp "${ROOT_DIR}/Resources/Info.plist" "${CONTENTS_DIR}/Info.plist"
 
+# Compile Metal shaders into Contents/Resources/default.metallib for SwiftUI GPU Distortion Waves
+if command -v xcrun >/dev/null 2>&1 && [[ -f "${ROOT_DIR}/Resources/Shaders/DistortionWave.metal" ]]; then
+    echo "==> Compiling Metal shaders into default.metallib..."
+    xcrun -sdk macosx metal -c "${ROOT_DIR}/Resources/Shaders/DistortionWave.metal" -o "${BUILD_DIR}/DistortionWave.air"
+    xcrun -sdk macosx metallib "${BUILD_DIR}/DistortionWave.air" -o "${RESOURCES_DIR}/default.metallib"
+    rm -f "${BUILD_DIR}/DistortionWave.air"
+fi
+
 # Generate a clean native macOS squircle AppIcon.icns on macOS using swift + iconutil
 if command -v iconutil >/dev/null 2>&1; then
     echo "==> Generating AppIcon.icns..."
