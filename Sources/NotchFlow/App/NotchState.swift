@@ -14,6 +14,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
     case music = "Music"
     case clipboard = "Clipboard"
     case focus = "Focus"
+    case todo = "To-Do"
     case shelf = "Files"
     case system = "System"
     case screenTime = "Screen"
@@ -25,6 +26,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
         switch self {
         case .music: return "music.note.list"
         case .focus: return "timer"
+        case .todo: return "checklist"
         case .shelf: return "tray.and.arrow.down.fill"
         case .system: return "cpu"
         case .clipboard: return "doc.on.clipboard"
@@ -37,6 +39,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
         switch self {
         case .music: return .pink
         case .focus: return Color(red: 1.0, green: 0.42, blue: 0.34)
+        case .todo: return Color(red: 0.46, green: 0.88, blue: 1.0)
         case .shelf: return .cyan
         case .system: return .orange
         case .clipboard: return .purple
@@ -119,6 +122,7 @@ final class NotchState: ObservableObject {
     let currencyService: CurrencyService
     let marketService: MarketWatchService
     let timerService: TimerCountdownService
+    let todoService: TodoService
     let statsService: SystemStatsService
     let hudService: NotchHUDService
 
@@ -166,6 +170,7 @@ final class NotchState: ObservableObject {
         self.currencyService = CurrencyService()
         self.marketService = MarketWatchService()
         self.timerService = timers
+        self.todoService = TodoService()
         self.statsService = stats
         self.hudService = hud
 
@@ -201,6 +206,16 @@ final class NotchState: ObservableObject {
             .store(in: &cancellables)
 
         timers.$events
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+
+        todoService.$items
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+
+        todoService.$completingIDs
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
@@ -246,7 +261,8 @@ final class NotchState: ObservableObject {
             shouldShowExternalAudioBar ||
             timerService.displayedNotchTimer != nil ||
             timerService.pinnedNotchEvent != nil ||
-            marketService.pinnedNotchItem != nil
+            marketService.pinnedNotchItem != nil ||
+            todoService.pendingCount > 0
         let wingWidth: CGFloat = hasWingsContent ? 92 : 48
         let baseWidth = max(notchWidth + wingWidth * 2, 280)
 

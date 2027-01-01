@@ -330,6 +330,13 @@ final class NotchWindowController: NSObject {
             }
             .store(in: &cancellables)
 
+        state.todoService.$items
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.scheduleCompactResizeIfNeeded()
+            }
+            .store(in: &cancellables)
+
         state.marketService.$items
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in

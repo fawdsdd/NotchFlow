@@ -8,6 +8,7 @@ struct CompactNotchView: View {
     @ObservedObject var shelf: FileShelfService
     @ObservedObject var utilities: DisplayUtilitiesService
     @ObservedObject var timerService: TimerCountdownService
+    @ObservedObject var todoService: TodoService
     @ObservedObject var hudService: NotchHUDService
     @ObservedObject var marketService: MarketWatchService
 
@@ -54,6 +55,7 @@ struct CompactNotchView: View {
         .contentShape(Rectangle())
         .animation(NotchSpring.snappy, value: hudService.activeHUD)
         .animation(NotchSpring.snappy, value: state.shouldShowExternalAudioBar)
+        .animation(NotchSpring.snappy, value: todoService.pendingCount)
         .onTapGesture {
             if hudService.activeHUD != nil {
                 hudService.dismissNow()
@@ -138,6 +140,10 @@ struct CompactNotchView: View {
                 .font(.system(size: 10, weight: .bold, design: .rounded))
                 .foregroundColor(.white.opacity(0.90))
                 .lineLimit(1)
+        } else if todoService.pendingCount > 0 {
+            Image(systemName: "checklist")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(Color(red: 0.56, green: 0.88, blue: 1.0))
         } else if utilities.isKeepAwakeEnabled {
             Image(systemName: "cup.and.saucer.fill")
                 .font(.system(size: 11))
@@ -187,6 +193,8 @@ struct CompactNotchView: View {
                     Text(timer.formattedRemaining)
                         .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                         .foregroundColor(timer.color.color)
+                } else if state.isHoverPeeking && todoService.pendingCount > 0 {
+                    compactTodoBadge
                 }
             }
         } else if let timer = timerService.displayedNotchTimer {
@@ -203,6 +211,8 @@ struct CompactNotchView: View {
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
                 .foregroundColor(market.trendColor)
                 .lineLimit(1)
+        } else if todoService.pendingCount > 0 {
+            compactTodoBadge
         } else if !shelf.items.isEmpty {
             HStack(spacing: 3) {
                 Image(systemName: "tray.full.fill")
@@ -217,6 +227,30 @@ struct CompactNotchView: View {
                 .font(.system(size: 9, weight: .semibold))
                 .foregroundColor(.white.opacity(0.28))
         }
+    }
+
+    private var compactTodoBadge: some View {
+        Button(action: { state.expand(tab: .todo) }) {
+            HStack(spacing: 3) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundColor(Color(red: 0.56, green: 0.90, blue: 1.0))
+                Text("\(todoService.pendingCount)")
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.92))
+                    .contentTransition(.numericText())
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Color(red: 0.46, green: 0.88, blue: 1.0).opacity(state.isHoverPeeking ? 0.24 : 0.14))
+            .overlay(
+                Capsule()
+                    .strokeBorder(Color(red: 0.66, green: 0.92, blue: 1.0).opacity(state.isHoverPeeking ? 0.52 : 0.26), lineWidth: 0.7)
+            )
+            .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help("\(todoService.pendingCount) pending task(s) — click to open To-Do")
     }
 
     // MARK: - Transient Volume / Brightness / Battery / Timer HUD Pop-Out

@@ -146,7 +146,7 @@ struct ExpandedNotchView: View {
             .frame(height: max(state.notchHeight, 30))
 
             // Futuristic Spatial Prismatic Tab Bar with luminous filament active lens + magnetic hover capsule
-            HStack(spacing: 3) {
+            HStack(spacing: 2) {
                 ForEach(NotchTab.allCases) { tab in
                     let isSelected = (state.activeTab == tab)
                     let isHovered = (hoveredTab == tab && !isSelected)
@@ -169,17 +169,18 @@ struct ExpandedNotchView: View {
                             state.currencyService.refreshRatesIfStale()
                         }
                     }) {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 4.5) {
                             Image(systemName: tab.icon)
-                                .font(.system(size: 10.5, weight: .semibold))
+                                .font(.system(size: 10, weight: .semibold))
                                 .foregroundColor(
                                     isSelected
                                         ? Color(red: 0.78, green: 0.95, blue: 1.0)
                                         : (isHovered ? .white.opacity(0.88) : .white.opacity(0.56))
                                 )
                             Text(tab.rawValue)
-                                .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium, design: .rounded))
-                                .tracking(isSelected ? 0.25 : 0.0)
+                                .font(.system(size: 10, weight: isSelected ? .semibold : .medium, design: .rounded))
+                                .tracking(isSelected ? 0.2 : 0.0)
+                                .lineLimit(1)
 
                             if tab == .shelf && !state.fileShelfService.items.isEmpty {
                                 Text("\(state.fileShelfService.items.count)")
@@ -189,6 +190,15 @@ struct ExpandedNotchView: View {
                                     .background(Color(red: 0.56, green: 0.88, blue: 1.0).opacity(0.24))
                                     .foregroundColor(.white)
                                     .clipShape(Capsule())
+                            } else if tab == .todo && state.todoService.pendingCount > 0 {
+                                Text("\(state.todoService.pendingCount)")
+                                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                    .padding(.horizontal, 4.5)
+                                    .padding(.vertical, 0.5)
+                                    .background(Color(red: 0.46, green: 0.88, blue: 1.0).opacity(0.24))
+                                    .foregroundColor(.white)
+                                    .clipShape(Capsule())
+                                    .contentTransition(.numericText())
                             } else if tab == .focus && !state.timerService.runningTimers.isEmpty {
                                 Circle()
                                     .fill(Color(red: 1.0, green: 0.44, blue: 0.52))
@@ -196,7 +206,7 @@ struct ExpandedNotchView: View {
                                     .shadow(color: Color(red: 1.0, green: 0.44, blue: 0.52).opacity(0.8), radius: 3)
                             }
                         }
-                        .padding(.horizontal, 11)
+                        .padding(.horizontal, 9)
                         .padding(.vertical, 6.5)
                         .foregroundColor(
                             isSelected
@@ -339,6 +349,9 @@ struct ExpandedNotchView: View {
                         subMode: $state.focusSubMode
                     )
                     .transition(tabTransition)
+                case .todo:
+                    TodoListView(todo: state.todoService)
+                        .transition(tabTransition)
                 case .shelf:
                     FileShelfView(
                         shelf: state.fileShelfService,
