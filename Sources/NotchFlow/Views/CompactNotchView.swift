@@ -493,8 +493,8 @@ struct CompactNotchView: View {
 
             MarqueeText(
                 text: primaryText,
-                font: .system(size: 12, weight: .semibold, design: .rounded),
-                color: music.track.isPlaying ? .white.opacity(0.96) : .white.opacity(0.58)
+                font: .system(size: 12.5, weight: .bold, design: .rounded),
+                color: music.track.isPlaying ? .white.opacity(0.98) : .white.opacity(0.58)
             )
             .frame(height: 17)
             .id(transitionID)

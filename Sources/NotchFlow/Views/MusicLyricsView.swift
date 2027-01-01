@@ -888,16 +888,14 @@ struct MusicLyricsView: View {
                             music.seek(to: line.timestamp)
                         }) {
                             Text(line.text)
-                                .font(.system(size: isActive ? 14.5 : 12.5, weight: isActive ? .bold : .medium, design: .rounded))
+                                .font(.system(size: isActive ? 15.0 : 12.5, weight: isActive ? .bold : .medium, design: .rounded))
                                 .foregroundColor(
                                     isActive ? .white : (isPast ? .white.opacity(0.30) : .white.opacity(0.56))
                                 )
-                                .shadow(color: isActive ? accent.opacity(0.65) : .clear, radius: isActive ? 8 : 0)
                                 .blur(radius: isActive ? 0 : (distance > 2 ? 0.9 : 0.25))
                                 .multilineTextAlignment(.leading)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .scaleEffect(isActive ? 1.025 : 1.0, anchor: .leading)
-                                .animation(.spring(response: 0.32, dampingFraction: 0.80), value: isActive)
+                                .animation(.easeInOut(duration: 0.22), value: isActive)
                         }
                         .buttonStyle(.plain)
                         .id(line.id)
