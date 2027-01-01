@@ -42,7 +42,7 @@ struct NotchContainerView: View {
         switch state.activeTab {
         case .music: return state.shouldShowExternalAudioBar ? .cyan : .purple
         case .focus: return .pink
-        case .todo: return .indigo
+        case .daysLeft: return .cyan
         case .shelf: return .indigo
         case .system: return .cyan
         case .clipboard: return .blue

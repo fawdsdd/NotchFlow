@@ -14,7 +14,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
     case music = "Music"
     case clipboard = "Clipboard"
     case focus = "Focus"
-    case todo = "To-Do"
+    case daysLeft = "Days Left"
     case shelf = "Files"
     case system = "System"
     case screenTime = "Screen"
@@ -26,7 +26,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
         switch self {
         case .music: return "music.note.list"
         case .focus: return "timer"
-        case .todo: return "checklist"
+        case .daysLeft: return "calendar.badge.clock"
         case .shelf: return "tray.and.arrow.down.fill"
         case .system: return "cpu"
         case .clipboard: return "doc.on.clipboard"
@@ -39,7 +39,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
         switch self {
         case .music: return .pink
         case .focus: return Color(red: 1.0, green: 0.42, blue: 0.34)
-        case .todo: return Color(red: 0.46, green: 0.88, blue: 1.0)
+        case .daysLeft: return Color(red: 0.46, green: 0.88, blue: 1.0)
         case .shelf: return .cyan
         case .system: return .orange
         case .clipboard: return .purple
@@ -73,7 +73,6 @@ final class NotchState: ObservableObject {
     @Published var isPinnedOpen: Bool = false
     @Published var activeTab: NotchTab = .music
     @Published var filesSubMode: FilesSubMode = .shelf
-    @Published var focusSubMode: FocusSubMode = .timers
     @Published var systemSubMode: SystemSubMode = .displays
     @Published var marketsSubMode: MarketsSubMode = .watchlist
     @Published var isDragTargeted: Bool = false

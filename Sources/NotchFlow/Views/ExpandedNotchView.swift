@@ -190,23 +190,34 @@ struct ExpandedNotchView: View {
                                     .background(Color(red: 0.56, green: 0.88, blue: 1.0).opacity(0.24))
                                     .foregroundColor(.white)
                                     .clipShape(Capsule())
-                            } else if tab == .todo && state.todoService.pendingCount > 0 {
-                                Text("\(state.todoService.pendingCount)")
+                            } else if tab == .focus {
+                                if !state.timerService.runningTimers.isEmpty {
+                                    Circle()
+                                        .fill(Color(red: 1.0, green: 0.44, blue: 0.52))
+                                        .frame(width: 5, height: 5)
+                                        .shadow(color: Color(red: 1.0, green: 0.44, blue: 0.52).opacity(0.8), radius: 3)
+                                }
+                                if state.todoService.pendingCount > 0 {
+                                    Text("\(state.todoService.pendingCount)")
+                                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                        .padding(.horizontal, 4.5)
+                                        .padding(.vertical, 0.5)
+                                        .background(Color(red: 0.46, green: 0.88, blue: 1.0).opacity(0.24))
+                                        .foregroundColor(.white)
+                                        .clipShape(Capsule())
+                                        .contentTransition(.numericText())
+                                }
+                            } else if tab == .daysLeft && !state.timerService.events.isEmpty {
+                                Text("\(state.timerService.events.count)")
                                     .font(.system(size: 8.5, weight: .bold, design: .monospaced))
                                     .padding(.horizontal, 4.5)
                                     .padding(.vertical, 0.5)
-                                    .background(Color(red: 0.46, green: 0.88, blue: 1.0).opacity(0.24))
+                                    .background(Color(red: 0.46, green: 0.88, blue: 1.0).opacity(0.20))
                                     .foregroundColor(.white)
                                     .clipShape(Capsule())
-                                    .contentTransition(.numericText())
-                            } else if tab == .focus && !state.timerService.runningTimers.isEmpty {
-                                Circle()
-                                    .fill(Color(red: 1.0, green: 0.44, blue: 0.52))
-                                    .frame(width: 5, height: 5)
-                                    .shadow(color: Color(red: 1.0, green: 0.44, blue: 0.52).opacity(0.8), radius: 3)
                             }
                         }
-                        .padding(.horizontal, 9)
+                        .padding(.horizontal, 8)
                         .padding(.vertical, 6.5)
                         .foregroundColor(
                             isSelected
@@ -346,11 +357,11 @@ struct ExpandedNotchView: View {
                 case .focus:
                     FocusHubView(
                         timerService: state.timerService,
-                        subMode: $state.focusSubMode
+                        todoService: state.todoService
                     )
                     .transition(tabTransition)
-                case .todo:
-                    TodoListView(todo: state.todoService)
+                case .daysLeft:
+                    DaysLeftHubView(timerService: state.timerService)
                         .transition(tabTransition)
                 case .shelf:
                     FileShelfView(

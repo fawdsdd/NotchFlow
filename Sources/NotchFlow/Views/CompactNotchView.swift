@@ -62,11 +62,9 @@ struct CompactNotchView: View {
             } else if state.isAnyAudioPlaying {
                 state.expand(tab: .music)
             } else if timerService.displayedNotchTimer != nil {
-                state.focusSubMode = .timers
                 state.expand(tab: .focus)
             } else if timerService.pinnedNotchEvent != nil {
-                state.focusSubMode = .events
-                state.expand(tab: .focus)
+                state.expand(tab: .daysLeft)
             } else if marketService.pinnedNotchItem != nil {
                 state.marketsSubMode = .watchlist
                 state.expand(tab: .currency)
@@ -230,7 +228,7 @@ struct CompactNotchView: View {
     }
 
     private var compactTodoBadge: some View {
-        Button(action: { state.expand(tab: .todo) }) {
+        Button(action: { state.expand(tab: .focus) }) {
             HStack(spacing: 3) {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 9, weight: .bold))

@@ -160,59 +160,49 @@ struct ClipboardHistoryView: View {
                 }
             }
 
-            // Items list wrapped in panel-wide Vertical DistortionWave when Cmd+C captures a new item
-            DistortionWaveView(
-                trigger: clipboard.externalCopySeq,
-                origin: UnitPoint(x: 0.5, y: 0.04),
-                type: .vertical,
-                palette: .colorful,
-                style: .panelSweep,
-                cornerRadius: 14
-            ) {
-                if filteredItems.isEmpty {
-                    VStack(spacing: 8) {
-                        ZStack {
-                            Circle()
-                                .stroke(Color(red: 0.62, green: 0.88, blue: 1.0).opacity(0.22), style: StrokeStyle(lineWidth: 0.9, dash: [3, 4]))
-                                .frame(width: 52, height: 52)
-                            Circle()
-                                .fill(Color.white.opacity(0.06))
-                                .overlay(Circle().strokeBorder(Color(red: 0.74, green: 0.92, blue: 1.0).opacity(0.24), lineWidth: 0.8))
-                                .frame(width: 40, height: 40)
-                            Image(systemName: selectedFilter == .colors ? "paintpalette.fill" : "doc.on.clipboard")
-                                .font(.system(size: 17, weight: .medium))
-                                .foregroundColor(Color(red: 0.68, green: 0.90, blue: 1.0).opacity(0.75))
-                        }
-                        Text(clipboard.items.isEmpty ? "Clipboard memory ready" : "No matching entries")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(.white.opacity(0.86))
-                        Text("Copy text, links, #HEX / RGB colours, images, or files anywhere on your Mac. Passwords are ignored automatically.")
-                            .font(.system(size: 10.5))
-                            .foregroundColor(.white.opacity(0.48))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 28)
+            // Items list
+            if filteredItems.isEmpty {
+                VStack(spacing: 8) {
+                    ZStack {
+                        Circle()
+                            .stroke(Color(red: 0.62, green: 0.88, blue: 1.0).opacity(0.22), style: StrokeStyle(lineWidth: 0.9, dash: [3, 4]))
+                            .frame(width: 52, height: 52)
+                        Circle()
+                            .fill(Color.white.opacity(0.06))
+                            .overlay(Circle().strokeBorder(Color(red: 0.74, green: 0.92, blue: 1.0).opacity(0.24), lineWidth: 0.8))
+                            .frame(width: 40, height: 40)
+                        Image(systemName: selectedFilter == .colors ? "paintpalette.fill" : "doc.on.clipboard")
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundColor(Color(red: 0.68, green: 0.90, blue: 1.0).opacity(0.75))
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .liquidGlassSurface(cornerRadius: 14, tint: .cyan, tintOpacity: 0.04)
-                } else {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        LazyVStack(spacing: 6) {
-                            ForEach(filteredItems) { item in
-                                ClipboardRowView(
-                                    item: item,
-                                    isRecentlyCopied: clipboard.lastCopiedID == item.id,
-                                    externalCaptureSeq: clipboard.lastRecordedItemID == item.id ? clipboard.externalCopySeq : 0,
-                                    onCopy: { clipboard.copyToPasteboard(item) },
-                                    onCopyFormatted: { text in clipboard.copyCustomString(text, for: item.id) },
-                                    onPin: { clipboard.togglePin(item) },
-                                    onDelete: { clipboard.delete(item) }
-                                )
-                                .transition(.autoAnimateItem)
-                                .scrollDrivenDepth()
-                            }
+                    Text(clipboard.items.isEmpty ? "Clipboard memory ready" : "No matching entries")
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundColor(.white.opacity(0.86))
+                    Text("Copy text, links, #HEX / RGB colours, images, or files anywhere on your Mac. Passwords are ignored automatically.")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(.white.opacity(0.48))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 28)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .liquidGlassSurface(cornerRadius: 14, tint: .cyan, tintOpacity: 0.04)
+            } else {
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVStack(spacing: 6) {
+                        ForEach(filteredItems) { item in
+                            ClipboardRowView(
+                                item: item,
+                                isRecentlyCopied: clipboard.lastCopiedID == item.id,
+                                onCopy: { clipboard.copyToPasteboard(item) },
+                                onCopyFormatted: { text in clipboard.copyCustomString(text, for: item.id) },
+                                onPin: { clipboard.togglePin(item) },
+                                onDelete: { clipboard.delete(item) }
+                            )
+                            .transition(.autoAnimateItem)
+                            .scrollDrivenDepth()
                         }
-                        .autoAnimateList(value: filteredItems.map(\.id))
                     }
+                    .autoAnimateList(value: filteredItems.map(\.id))
                 }
             }
         }
@@ -225,196 +215,121 @@ struct ClipboardHistoryView: View {
 private struct ClipboardRowView: View {
     let item: ClipboardItem
     let isRecentlyCopied: Bool
-    let externalCaptureSeq: Int
     let onCopy: () -> Void
     let onCopyFormatted: (String) -> Void
     let onPin: () -> Void
     let onDelete: () -> Void
 
     @State private var isHovered = false
-    @State private var rowSize: CGSize = CGSize(width: 480, height: 48)
-    @State private var waveTrigger: Int = 0
-    @State private var waveOrigin: UnitPoint = UnitPoint(x: 0.14, y: 0.5)
-    @State private var waveType: DistortionWaveType = .horizontal
 
     var body: some View {
-        DistortionWaveView(
-            trigger: waveTrigger,
-            origin: waveOrigin,
-            type: waveType,
-            palette: .colorful,
-            style: .rowCopy,
-            cornerRadius: 11
-        ) {
-            // Bent/refracted card surface & preview content
-            HStack(spacing: 10) {
-                leadingPreview
+        HStack(spacing: 10) {
+            leadingPreview
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.previewTitle)
-                        .font(.system(size: 11.5, weight: .medium, design: item.kind == .color ? .monospaced : .default))
-                        .foregroundColor(.white.opacity(0.92))
-                        .lineLimit(2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.previewTitle)
+                    .font(.system(size: 11.5, weight: .medium, design: item.kind == .color ? .monospaced : .default))
+                    .foregroundColor(.white.opacity(0.92))
+                    .lineLimit(2)
 
-                    HStack(spacing: 6) {
-                        Text(kindLabel)
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundColor(kindColor)
-                        Text("·")
-                            .foregroundColor(.white.opacity(0.3))
-                        Text(item.relativeTime)
-                            .font(.system(size: 9.5))
-                            .foregroundColor(.white.opacity(0.45))
-                    }
+                HStack(spacing: 6) {
+                    Text(kindLabel)
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundColor(kindColor)
+                    Text("·")
+                        .foregroundColor(.white.opacity(0.3))
+                    Text(item.relativeTime)
+                        .font(.system(size: 9.5))
+                        .foregroundColor(.white.opacity(0.45))
                 }
-
-                Spacer(minLength: 94)
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 7.5)
-            .liquidGlassSurface(
-                cornerRadius: 11,
-                tint: isRecentlyCopied ? Color(red: 0.48, green: 0.88, blue: 1.0) : kindColor,
-                tintOpacity: isRecentlyCopied ? 0.13 : (isHovered ? 0.10 : 0.04),
-                accentBorder: isRecentlyCopied
-                    ? Color(red: 0.62, green: 0.92, blue: 1.0).opacity(0.75)
-                    : (isHovered ? kindColor : nil)
-            )
-            .borderBeam(
-                size: .line,
-                colorVariant: isRecentlyCopied ? .colorful : .ocean,
-                strength: isRecentlyCopied ? 0.92 : 0.50,
-                active: isRecentlyCopied || isHovered,
-                cornerRadius: 11,
-                duration: 3.2
-            )
-            .cursorSpecularGlow(cornerRadius: 11, color: kindColor)
-        } overlay: {
-            // Live unbent trailing action overlay (stays crisp above the wave)
-            HStack {
-                Spacer(minLength: 8)
-                if isRecentlyCopied {
-                    Label("Copied", systemImage: "checkmark.circle.fill")
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 8.5)
-                        .padding(.vertical, 3.5)
-                        .background(
-                            LinearGradient(
-                                colors: [
-                                    Color(red: 0.28, green: 0.82, blue: 1.0).opacity(0.40),
-                                    Color(red: 0.66, green: 0.46, blue: 1.0).opacity(0.36)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(
-                                    LinearGradient(
-                                        colors: [Color.white.opacity(0.65), Color(red: 0.62, green: 0.92, blue: 1.0).opacity(0.55)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    lineWidth: 0.8
-                                )
-                        )
-                        .clipShape(Capsule())
-                        .shadow(color: Color(red: 0.36, green: 0.86, blue: 1.0).opacity(0.42), radius: 7)
-                        .symbolEffect(.bounce, value: isRecentlyCopied)
-                        .transition(.scale.combined(with: .opacity))
-                } else if isHovered || item.isPinned {
-                    HStack(spacing: 6) {
-                        if isHovered, let color = item.parsedColor {
-                            Button(action: {
-                                fireRowWave(origin: UnitPoint(x: 0.78, y: 0.5), type: .center)
-                                onCopyFormatted(color.hexString)
-                            }) {
-                                Text("HEX")
-                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color.white.opacity(0.14))
-                                    .foregroundColor(.white)
-                                    .clipShape(Capsule())
-                            }
-                            .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
 
-                            Button(action: {
-                                fireRowWave(origin: UnitPoint(x: 0.85, y: 0.5), type: .center)
-                                onCopyFormatted(color.rgbString)
-                            }) {
-                                Text("RGB")
-                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color.white.opacity(0.14))
-                                    .foregroundColor(.white)
-                                    .clipShape(Capsule())
-                            }
-                            .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
+            Spacer(minLength: 8)
+
+            if isRecentlyCopied {
+                Label("Copied", systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundColor(Color(red: 0.56, green: 0.90, blue: 1.0))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color(red: 0.45, green: 0.85, blue: 1.0).opacity(0.16))
+                    .overlay(Capsule().strokeBorder(Color(red: 0.62, green: 0.92, blue: 1.0).opacity(0.42), lineWidth: 0.75))
+                    .clipShape(Capsule())
+                    .symbolEffect(.bounce, value: isRecentlyCopied)
+                    .transition(.scale.combined(with: .opacity))
+            } else if isHovered || item.isPinned {
+                HStack(spacing: 6) {
+                    if isHovered, let color = item.parsedColor {
+                        Button(action: { onCopyFormatted(color.hexString) }) {
+                            Text("HEX")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.white.opacity(0.14))
+                                .foregroundColor(.white)
+                                .clipShape(Capsule())
                         }
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
 
-                        Button(action: onPin) {
-                            Image(systemName: item.isPinned ? "pin.fill" : "pin")
+                        Button(action: { onCopyFormatted(color.rgbString) }) {
+                            Text("RGB")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.white.opacity(0.14))
+                                .foregroundColor(.white)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
+                    }
+
+                    Button(action: onPin) {
+                        Image(systemName: item.isPinned ? "pin.fill" : "pin")
+                            .font(.system(size: 11))
+                            .foregroundColor(item.isPinned ? .orange : .white.opacity(0.65))
+                    }
+                    .buttonStyle(TactileSpringButtonStyle(scale: 0.88))
+                    .help(item.isPinned ? "Unpin item" : "Pin item")
+
+                    if isHovered {
+                        Button(action: onDelete) {
+                            Image(systemName: "trash")
                                 .font(.system(size: 11))
-                                .foregroundColor(item.isPinned ? .orange : .white.opacity(0.65))
+                                .foregroundColor(.red.opacity(0.8))
                         }
                         .buttonStyle(TactileSpringButtonStyle(scale: 0.88))
-                        .help(item.isPinned ? "Unpin item" : "Pin item")
-
-                        if isHovered {
-                            Button(action: onDelete) {
-                                Image(systemName: "trash")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.red.opacity(0.8))
-                            }
-                            .buttonStyle(TactileSpringButtonStyle(scale: 0.88))
-                            .help("Delete entry")
-                        }
+                        .help("Delete entry")
                     }
                 }
             }
-            .padding(.horizontal, 11)
         }
-        .background(
-            GeometryReader { geo in
-                Color.clear
-                    .onAppear { rowSize = geo.size }
-                    .onChange(of: geo.size) { _, newSize in rowSize = newSize }
-            }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 7.5)
+        .liquidGlassSurface(
+            cornerRadius: 11,
+            tint: kindColor,
+            tintOpacity: isHovered ? 0.10 : 0.04,
+            accentBorder: isHovered ? kindColor : nil
         )
+        .borderBeam(
+            size: .line,
+            colorVariant: .ocean,
+            strength: isRecentlyCopied ? 0.85 : 0.50,
+            active: isRecentlyCopied || isHovered,
+            cornerRadius: 11,
+            duration: 3.6
+        )
+        .cursorSpecularGlow(cornerRadius: 11, color: kindColor)
         .contentShape(Rectangle())
         .scaleEffect(isHovered ? 1.008 : 1.0)
         .animation(NotchSpring.snappy, value: isHovered)
         .animation(NotchSpring.snappy, value: isRecentlyCopied)
-        .onTapGesture(coordinateSpace: .local) { location in
-            let w = max(1, rowSize.width)
-            let h = max(1, rowSize.height)
-            let nx = max(0.05, min(0.95, location.x / w))
-            let ny = max(0.15, min(0.85, location.y / h))
-            fireRowWave(origin: UnitPoint(x: nx, y: ny), type: .horizontal)
+        .onTapGesture {
             onCopy()
-        }
-        .onAppear {
-            if externalCaptureSeq > 0 && Date().timeIntervalSince(item.createdAt) < 2.0 {
-                fireRowWave(origin: UnitPoint(x: 0.08, y: 0.5), type: .horizontal)
-            }
-        }
-        .onChange(of: externalCaptureSeq) { _, newSeq in
-            guard newSeq > 0 else { return }
-            fireRowWave(origin: UnitPoint(x: 0.08, y: 0.5), type: .horizontal)
         }
         .onHover { hovering in
             isHovered = hovering
         }
-    }
-
-    private func fireRowWave(origin: UnitPoint, type: DistortionWaveType) {
-        waveOrigin = origin
-        waveType = type
-        waveTrigger &+= 1
     }
 
     @ViewBuilder

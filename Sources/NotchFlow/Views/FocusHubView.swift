@@ -1,142 +1,21 @@
 import AppKit
 import SwiftUI
 
-enum FocusSubMode: String, CaseIterable, Identifiable {
-    case timers = "Timers & Pomodoro"
-    case events = "Days Left"
-
-    var id: String { rawValue }
-
-    var icon: String {
-        switch self {
-        case .timers: return "timer"
-        case .events: return "calendar.badge.clock"
-        }
-    }
-}
+// MARK: - 1. Unified Focus Hub (Pomodoro & Timers + To-Do List on One Page)
 
 struct FocusHubView: View {
     @ObservedObject var timerService: TimerCountdownService
-    @Binding var subMode: FocusSubMode
-
-    @Namespace private var modeNS
+    @ObservedObject var todoService: TodoService
 
     // Circular Pomodoro clock dial (default 25 minutes)
     @State private var pomodoroMinutes: Int = 25
     @State private var isScrubbingPomodoro: Bool = false
 
-    // New Days-Left event inputs (random futuristic accent color auto-assigned)
-    @State private var eventTitle: String = ""
-    @State private var eventEmoji: String = "✈️"
-    @State private var eventDate: Date = Calendar.current.date(byAdding: .day, value: 14, to: Date()) ?? Date()
-    @State private var pinNewEventToNotch: Bool = true
-    @State private var countdownWaveTrigger: Int = 0
-    @State private var countdownListWaveTrigger: Int = 0
-    @State private var recentlyAddedCountdown: Bool = false
-
-    private let quickEmojis = ["✈️", "🎂", "🎓", "🚀", "🎉", "❤️", "🏖️", "🎯"]
-
     var body: some View {
-        VStack(spacing: 10) {
-            // Unified Liquid Glass sub-mode switcher
-            HStack {
-                HStack(spacing: 2) {
-                    ForEach(FocusSubMode.allCases) { mode in
-                        let isSelected = (subMode == mode)
-                        Button(action: {
-                            withAnimation(NotchSpring.snappy) {
-                                subMode = mode
-                            }
-                        }) {
-                            HStack(spacing: 5) {
-                                Image(systemName: mode.icon)
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundColor(isSelected ? .white : .white.opacity(0.55))
-                                Text(mode.rawValue)
-                                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium, design: .rounded))
-
-                                if mode == .timers && !timerService.runningTimers.isEmpty {
-                                    Text("\(timerService.runningTimers.count)")
-                                        .font(.system(size: 9, weight: .bold, design: .rounded))
-                                        .padding(.horizontal, 4.5)
-                                        .padding(.vertical, 0.5)
-                                        .background(Color.white.opacity(0.16))
-                                        .foregroundColor(.white)
-                                        .clipShape(Capsule())
-                                }
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4.5)
-                            .foregroundColor(isSelected ? .white : .white.opacity(0.58))
-                            .background {
-                                if isSelected {
-                                    Capsule()
-                                        .fill(Color.white.opacity(0.15))
-                                        .overlay(
-                                            Capsule()
-                                                .strokeBorder(
-                                                    LinearGradient(
-                                                        colors: [Color.white.opacity(0.32), Color.white.opacity(0.08)],
-                                                        startPoint: .top,
-                                                        endPoint: .bottom
-                                                    ),
-                                                    lineWidth: 0.85
-                                                )
-                                        )
-                                        .matchedGeometryEffect(id: "focusSubPill", in: modeNS)
-                                }
-                            }
-                        }
-                        .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
-                    }
-                }
-                .padding(2.5)
-                .background(
-                    ZStack {
-                        Capsule().fill(Color.black.opacity(0.32))
-                        Capsule().fill(.ultraThinMaterial)
-                    }
-                )
-                .overlay(
-                    Capsule()
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.18), Color.white.opacity(0.05)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            lineWidth: 0.8
-                        )
-                )
-
-                Spacer()
-            }
-
-            // Sub-mode content
-            Group {
-                switch subMode {
-                case .timers:
-                    timersBody
-                        .transition(.liquidMorph)
-                case .events:
-                    eventsBody
-                        .transition(.liquidMorph)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(NotchSpring.snappy, value: subMode)
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
-        .padding(.top, 4)
-    }
-
-    // MARK: - 1. Timers & Pomodoro Body
-
-    private var timersBody: some View {
         let activePomo = timerService.activePomodoro
+        let extraTimers = timerService.timers.filter { $0.id != activePomo?.id }
 
-        return HStack(spacing: 12) {
+        HStack(spacing: 12) {
             // Left: Interactive Circular Pomodoro Clock Dial (default 25 min, hold & drag ring)
             VStack(spacing: 7) {
                 HStack(spacing: 5) {
@@ -274,68 +153,81 @@ struct FocusHubView: View {
                 duration: 4.8
             )
 
-            // Right: Clean full-height Active Timers column (no bottom-right clutter)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Active Timers")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundColor(.white.opacity(0.88))
-                    Spacer()
-                    Text("STAYS LIVE BESIDE NOTCH")
-                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                        .tracking(0.8)
-                        .foregroundColor(Color(red: 0.66, green: 0.88, blue: 1.0).opacity(0.46))
-                }
-
-                if timerService.timers.isEmpty {
-                    VStack(spacing: 9) {
-                        ZStack {
-                            Circle()
-                                .stroke(Color(red: 0.62, green: 0.88, blue: 1.0).opacity(0.24), style: StrokeStyle(lineWidth: 0.9, dash: [3, 4]))
-                                .frame(width: 52, height: 52)
-                            Circle()
-                                .fill(Color.white.opacity(0.06))
-                                .overlay(Circle().strokeBorder(Color(red: 0.74, green: 0.92, blue: 1.0).opacity(0.24), lineWidth: 0.8))
-                                .frame(width: 38, height: 38)
-                            Image(systemName: "timer")
-                                .font(.system(size: 16, weight: .medium))
-                                .foregroundColor(Color(red: 0.68, green: 0.90, blue: 1.0).opacity(0.76))
-                        }
-                        Text("No active timers")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(.white.opacity(0.86))
-                        Text("Hold & drag the Pomodoro clock dial to pick any duration (1–60m). Each timer gets a fresh color automatically.")
-                            .font(.system(size: 10.5))
-                            .foregroundColor(.white.opacity(0.48))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 24)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .liquidGlassSurface(cornerRadius: 15, tint: .cyan, tintOpacity: 0.035)
-                } else {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        LazyVStack(spacing: 7) {
-                            ForEach(timerService.timers) { timer in
-                                TimerRowCard(
-                                    timer: timer,
-                                    onToggle: { timerService.toggleTimer(timer.id) },
-                                    onReset: { timerService.resetTimer(timer.id) },
-                                    onDelete: { timerService.removeTimer(timer.id) }
-                                )
-                                .transition(.autoAnimateItem)
-                                .scrollDrivenDepth()
+            // Right: Combined To-Do List + Compact Running Timers Strip (when extra timers are active)
+            VStack(alignment: .leading, spacing: 7) {
+                if !extraTimers.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(extraTimers) { timer in
+                                HStack(spacing: 6) {
+                                    Circle()
+                                        .fill(timer.color.color)
+                                        .frame(width: 6, height: 6)
+                                    Text(timer.label)
+                                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                        .foregroundColor(.white.opacity(0.86))
+                                        .lineLimit(1)
+                                    Text(timer.formattedRemaining)
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .foregroundColor(timer.color.color)
+                                    Button(action: { timerService.toggleTimer(timer.id) }) {
+                                        Image(systemName: timer.isRunning ? "pause.fill" : "play.fill")
+                                            .font(.system(size: 8.5, weight: .bold))
+                                            .foregroundColor(.white.opacity(0.85))
+                                    }
+                                    .buttonStyle(.plain)
+                                    Button(action: { timerService.removeTimer(timer.id) }) {
+                                        Image(systemName: "xmark")
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundColor(.white.opacity(0.48))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4.5)
+                                .background(Color.white.opacity(0.06))
+                                .overlay(Capsule().strokeBorder(timer.color.color.opacity(0.35), lineWidth: 0.75))
+                                .clipShape(Capsule())
                             }
                         }
-                        .autoAnimateList(value: timerService.timers.map(\.id))
                     }
-                    .frame(maxHeight: .infinity)
+                    .frame(height: 26)
                 }
+
+                TodoListView(todo: todoService, isEmbedded: true)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+        .padding(.top, 4)
     }
+}
 
-    // MARK: - 2. Futuristic Apple-Style "Days Left" Spatial Countdowns
+// MARK: - 2. Standalone Futuristic Apple-Style "Days Left" Spatial Countdowns Page
+
+struct DaysLeftHubView: View {
+    @ObservedObject var timerService: TimerCountdownService
+
+    // New Days-Left event inputs (random futuristic accent color auto-assigned)
+    @State private var eventTitle: String = ""
+    @State private var eventEmoji: String = "✈️"
+    @State private var eventDate: Date = Calendar.current.date(byAdding: .day, value: 14, to: Date()) ?? Date()
+    @State private var pinNewEventToNotch: Bool = true
+    @State private var countdownWaveTrigger: Int = 0
+    @State private var countdownListWaveTrigger: Int = 0
+    @State private var recentlyAddedCountdown: Bool = false
+    @State private var isCalendarOpen: Bool = false
+
+    private let quickEmojis = ["✈️", "🎂", "🎓", "🚀", "🎉", "❤️", "🏖️", "🎯"]
+
+    var body: some View {
+        eventsBody
+            .padding(.horizontal, 16)
+            .padding(.bottom, 12)
+            .padding(.top, 4)
+    }
 
     private var eventsBody: some View {
         HStack(spacing: 12) {
@@ -437,26 +329,77 @@ struct FocusHubView: View {
                         }
                     }
 
-                    // Target Date Capsule + Sleek Tactile Pin-to-Notch Pill (no old checkbox!)
+                    // Futuristic Spatial Date Trigger Capsule + Sleek Tactile Pin-to-Notch Pill
                     HStack(spacing: 6) {
-                        HStack(spacing: 5) {
-                            Text("DATE")
-                                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                                .tracking(0.8)
-                                .foregroundColor(Color(red: 0.66, green: 0.88, blue: 1.0).opacity(0.62))
-                            DatePicker("", selection: $eventDate, displayedComponents: .date)
-                                .labelsHidden()
-                                .datePickerStyle(.field)
-                                .colorScheme(.dark)
-                                .scaleEffect(0.88, anchor: .leading)
-                        }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 3.5)
-                        .background(Color(red: 0.02, green: 0.035, blue: 0.07).opacity(0.54))
-                        .overlay(Capsule().strokeBorder(Color(red: 0.70, green: 0.90, blue: 1.0).opacity(0.18), lineWidth: 0.75))
-                        .clipShape(Capsule())
+                        Button(action: {
+                            withAnimation(NotchSpring.fluid) {
+                                isCalendarOpen.toggle()
+                            }
+                            NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .default)
+                        }) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "calendar")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundColor(
+                                        isCalendarOpen
+                                            ? Color(red: 0.56, green: 0.92, blue: 1.0)
+                                            : Color(red: 0.68, green: 0.90, blue: 1.0).opacity(0.80)
+                                    )
 
-                        Spacer(minLength: 0)
+                                Text(formattedEventDateChip)
+                                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                                    .foregroundColor(.white.opacity(0.92))
+                                    .lineLimit(1)
+
+                                Text(eventDeltaShortBadge)
+                                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1.5)
+                                    .background(Color(red: 0.44, green: 0.86, blue: 1.0).opacity(0.18))
+                                    .foregroundColor(Color(red: 0.72, green: 0.94, blue: 1.0))
+                                    .clipShape(Capsule())
+
+                                Spacer(minLength: 0)
+
+                                Image(systemName: isCalendarOpen ? "chevron.right" : "chevron.down")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundColor(.white.opacity(0.45))
+                            }
+                            .padding(.horizontal, 9.5)
+                            .padding(.vertical, 5.5)
+                            .background(
+                                isCalendarOpen
+                                    ? LinearGradient(
+                                        colors: [
+                                            Color(red: 0.40, green: 0.84, blue: 1.0).opacity(0.20),
+                                            Color(red: 0.62, green: 0.48, blue: 1.0).opacity(0.16)
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                    : LinearGradient(
+                                        colors: [
+                                            Color(red: 0.02, green: 0.035, blue: 0.07).opacity(0.62),
+                                            Color(red: 0.02, green: 0.035, blue: 0.07).opacity(0.54)
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                            )
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(
+                                        isCalendarOpen
+                                            ? Color(red: 0.68, green: 0.94, blue: 1.0).opacity(0.62)
+                                            : Color(red: 0.70, green: 0.90, blue: 1.0).opacity(0.22),
+                                        lineWidth: 0.8
+                                    )
+                            )
+                            .clipShape(Capsule())
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(TactileSpringButtonStyle(scale: 0.96))
+                        .help("Open futuristic calendar picker")
 
                         Button(action: {
                             withAnimation(NotchSpring.snappy) {
@@ -516,6 +459,7 @@ struct FocusHubView: View {
                         let waveSnapshot = countdownWaveTrigger
                         withAnimation(NotchSpring.snappy) {
                             recentlyAddedCountdown = true
+                            isCalendarOpen = false
                         }
 
                         timerService.addEvent(
@@ -609,77 +553,111 @@ struct FocusHubView: View {
             .frame(width: 266)
             .frame(maxHeight: .infinity)
 
-            // Right: Futuristic Apple Spatial Countdowns Column receiving the horizontal wave sweep
+            // Right: Futuristic Apple Spatial Countdowns Column (or Spatial Calendar Picker when open)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Text("Days Left")
+                    Text(isCalendarOpen ? "Select Target Date" : "Days Left")
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundColor(.white.opacity(0.90))
-                    MetalBadge(text: "\(timerService.events.count)", preset: .silver)
+                    MetalBadge(
+                        text: isCalendarOpen ? "CALENDAR" : "\(timerService.events.count)",
+                        preset: isCalendarOpen ? .chromatic : .silver
+                    )
                     Spacer()
-                    Text("PIN 1 TO PEEK ON NOTCH")
+                    Text(isCalendarOpen ? "TAP ANY DAY OR QUICK JUMP" : "PIN 1 TO PEEK ON NOTCH")
                         .font(.system(size: 8.5, weight: .bold, design: .monospaced))
                         .tracking(0.8)
                         .foregroundColor(Color(red: 0.66, green: 0.88, blue: 1.0).opacity(0.46))
                 }
 
-                DistortionWaveView(
-                    trigger: countdownListWaveTrigger,
-                    origin: UnitPoint(x: 0.04, y: 0.84),
-                    type: .horizontal,
-                    palette: .colorful,
-                    style: .panelSweep,
-                    cornerRadius: 15
-                ) {
-                    if timerService.events.isEmpty {
-                        VStack(spacing: 9) {
-                            ZStack {
-                                Circle()
-                                    .stroke(Color(red: 0.62, green: 0.88, blue: 1.0).opacity(0.24), style: StrokeStyle(lineWidth: 0.9, dash: [3, 4]))
-                                    .frame(width: 52, height: 52)
-                                Circle()
-                                    .fill(Color.white.opacity(0.06))
-                                    .overlay(Circle().strokeBorder(Color(red: 0.74, green: 0.92, blue: 1.0).opacity(0.24), lineWidth: 0.8))
-                                    .frame(width: 38, height: 38)
-                                Image(systemName: "calendar.badge.clock")
-                                    .font(.system(size: 16, weight: .medium))
-                                    .foregroundColor(Color(red: 0.68, green: 0.90, blue: 1.0).opacity(0.76))
+                if isCalendarOpen {
+                    SpatialCalendarView(
+                        selectedDate: $eventDate,
+                        onClose: {
+                            withAnimation(NotchSpring.fluid) {
+                                isCalendarOpen = false
                             }
-                            Text("No milestones scheduled")
-                                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                .foregroundColor(.white.opacity(0.86))
-                            Text("Track trips, launches, exams, or birthdays with Apple-style spatial countdown cards pinned right beside your notch.")
-                                .font(.system(size: 10.5))
-                                .foregroundColor(.white.opacity(0.48))
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, 22)
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .liquidGlassSurface(cornerRadius: 15, tint: .cyan, tintOpacity: 0.035)
-                    } else {
-                        ScrollView(.vertical, showsIndicators: false) {
-                            LazyVStack(spacing: 8) {
-                                ForEach(Array(timerService.events.enumerated()), id: \.element.id) { idx, event in
-                                    CountdownEventCard(
-                                        event: event,
-                                        onTogglePin: { timerService.togglePinEvent(event.id) },
-                                        onDelete: { timerService.deleteEvent(event.id) }
-                                    )
-                                    .staggeredEntrance(index: idx)
-                                    .transition(.autoAnimateItem)
-                                    .scrollDrivenDepth()
+                    )
+                    .transition(.liquidMorph)
+                } else {
+                    DistortionWaveView(
+                        trigger: countdownListWaveTrigger,
+                        origin: UnitPoint(x: 0.04, y: 0.84),
+                        type: .horizontal,
+                        palette: .colorful,
+                        style: .panelSweep,
+                        cornerRadius: 15
+                    ) {
+                        if timerService.events.isEmpty {
+                            VStack(spacing: 9) {
+                                ZStack {
+                                    Circle()
+                                        .stroke(Color(red: 0.62, green: 0.88, blue: 1.0).opacity(0.24), style: StrokeStyle(lineWidth: 0.9, dash: [3, 4]))
+                                        .frame(width: 52, height: 52)
+                                    Circle()
+                                        .fill(Color.white.opacity(0.06))
+                                        .overlay(Circle().strokeBorder(Color(red: 0.74, green: 0.92, blue: 1.0).opacity(0.24), lineWidth: 0.8))
+                                        .frame(width: 38, height: 38)
+                                    Image(systemName: "calendar.badge.clock")
+                                        .font(.system(size: 16, weight: .medium))
+                                        .foregroundColor(Color(red: 0.68, green: 0.90, blue: 1.0).opacity(0.76))
                                 }
+                                Text("No milestones scheduled")
+                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                    .foregroundColor(.white.opacity(0.86))
+                                Text("Track trips, launches, exams, or birthdays with Apple-style spatial countdown cards pinned right beside your notch.")
+                                    .font(.system(size: 10.5))
+                                    .foregroundColor(.white.opacity(0.48))
+                                    .multilineTextAlignment(.center)
+                                    .padding(.horizontal, 22)
                             }
-                            .autoAnimateList(value: timerService.events.map(\.id))
-                            .padding(.vertical, 1)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .liquidGlassSurface(cornerRadius: 15, tint: .cyan, tintOpacity: 0.035)
+                        } else {
+                            ScrollView(.vertical, showsIndicators: false) {
+                                LazyVStack(spacing: 8) {
+                                    ForEach(Array(timerService.events.enumerated()), id: \.element.id) { idx, event in
+                                        CountdownEventCard(
+                                            event: event,
+                                            onTogglePin: { timerService.togglePinEvent(event.id) },
+                                            onDelete: { timerService.deleteEvent(event.id) }
+                                        )
+                                        .staggeredEntrance(index: idx)
+                                        .transition(.autoAnimateItem)
+                                        .scrollDrivenDepth()
+                                    }
+                                }
+                                .autoAnimateList(value: timerService.events.map(\.id))
+                                .padding(.vertical, 1)
+                            }
+                            .frame(maxHeight: .infinity)
                         }
-                        .frame(maxHeight: .infinity)
                     }
+                    .transition(.liquidMorph)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(NotchSpring.fluid, value: isCalendarOpen)
         }
     }
+
+    private var formattedEventDateChip: String {
+        Self.eventChipFormatter.string(from: eventDate)
+    }
+
+    private var eventDeltaShortBadge: String {
+        let cal = Calendar.current
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: Date()), to: cal.startOfDay(for: eventDate)).day ?? 0
+        if days == 0 { return "TODAY" }
+        return days > 0 ? "+\(days)d" : "\(days)d"
+    }
+
+    private static let eventChipFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "MMM d, yyyy"
+        return f
+    }()
 }
 
 private struct TimerRowCard: View {

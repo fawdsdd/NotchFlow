@@ -3,18 +3,19 @@ import SwiftUI
 
 struct TodoListView: View {
     @ObservedObject var todo: TodoService
+    var isEmbedded: Bool = false
 
     @State private var draftTitle: String = ""
     @FocusState private var isInputFocused: Bool
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            VStack(spacing: 9) {
+            VStack(spacing: isEmbedded ? 7 : 9) {
                 // Quick-Add Bar (press Enter to add immediately)
-                HStack(spacing: 8) {
-                    HStack(spacing: 7) {
+                HStack(spacing: 7) {
+                    HStack(spacing: 6) {
                         Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(
                                 draftTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                     ? Color(red: 0.62, green: 0.88, blue: 1.0).opacity(0.65)
@@ -37,8 +38,8 @@ struct TodoListView: View {
                             .buttonStyle(TactileSpringButtonStyle(scale: 0.90))
                         }
                     }
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 6.5)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
                     .background(Color(red: 0.02, green: 0.035, blue: 0.072).opacity(0.58))
                     .overlay(
                         Capsule()
@@ -62,12 +63,12 @@ struct TodoListView: View {
                     Button(action: submitDraft) {
                         HStack(spacing: 4) {
                             Image(systemName: "return")
-                                .font(.system(size: 9, weight: .bold))
+                                .font(.system(size: 8.5, weight: .bold))
                             Text("Add")
-                                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6.5)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
                         .background(
                             canAdd
                                 ? LinearGradient(
@@ -90,7 +91,7 @@ struct TodoListView: View {
                     .disabled(!canAdd)
 
                     MetalBadge(
-                        text: todo.pendingCount == 0 ? "ALL CLEAR" : "\(todo.pendingCount) OPEN",
+                        text: todo.pendingCount == 0 ? "CLEAR" : "\(todo.pendingCount) OPEN",
                         preset: todo.pendingCount == 0 ? .chromatic : .silver
                     )
                 }
@@ -131,7 +132,7 @@ struct TodoListView: View {
                         .foregroundColor(.white.opacity(0.88))
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .frame(maxWidth: 260, alignment: .leading)
+                        .frame(maxWidth: isEmbedded ? 185 : 260, alignment: .leading)
 
                     Button(action: { todo.undoLastCompletion() }) {
                         Text("Undo")
@@ -154,8 +155,8 @@ struct TodoListView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 13)
-                .padding(.vertical, 7)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6.5)
                 .background(
                     ZStack {
                         Capsule().fill(Color(red: 0.03, green: 0.045, blue: 0.09).opacity(0.92))
@@ -180,9 +181,9 @@ struct TodoListView: View {
             }
         }
         .animation(NotchSpring.snappy, value: todo.activeUndoToast?.id)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
-        .padding(.top, 4)
+        .padding(.horizontal, isEmbedded ? 0 : 16)
+        .padding(.bottom, isEmbedded ? 0 : 12)
+        .padding(.top, isEmbedded ? 0 : 4)
     }
 
     private var emptyStateView: some View {
